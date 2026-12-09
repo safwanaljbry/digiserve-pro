@@ -12,11 +12,31 @@ let authToken = localStorage.getItem("digiserve_token") || "";
 let adminPin = sessionStorage.getItem("digiserve_admin_pin") || "";
 
 const SCENE_META = {
-  gaming: { label: "🎮 واجهة شحن الألعاب الفوري", cssClass: "scene-gaming", badge: "GAME ZONE" },
-  binance: { label: "🟡 واجهة Binance و USDT الرقمية", cssClass: "scene-binance", badge: "BINANCE PAY" },
-  ai: { label: "🤖 واجهة اشتراكات الذكاء الاصطناعي", cssClass: "scene-ai", badge: "AI PRO" },
-  design: { label: "🎨 واجهة التصميم والأدوات الرقمية", cssClass: "scene-design", badge: "CREATIVE" },
-  card: { label: "🎟️ واجهة البطاقات الرقمية والأكواد", cssClass: "scene-card", badge: "GIFT CARD" }
+  gaming: {
+    label: " واجهة شحن الألعاب الفوري",
+    cssClass: "scene-gaming",
+    badge: "GAME ZONE"
+  },
+  binance: {
+    label: " واجهة Binance و USDT الرقمية",
+    cssClass: "scene-binance",
+    badge: "BINANCE PAY"
+  },
+  ai: {
+    label: " واجهة اشتراكات الذكاء الاصطناعي",
+    cssClass: "scene-ai",
+    badge: "AI PRO"
+  },
+  design: {
+    label: " واجهة التصميم والأدوات الرقمية",
+    cssClass: "scene-design",
+    badge: "CREATIVE"
+  },
+  card: {
+    label: " واجهة البطاقات الرقمية والأكواد",
+    cssClass: "scene-card",
+    badge: "GIFT CARD"
+  }
 };
 
 function apiHeaders(extra = {}) {
@@ -133,7 +153,7 @@ function renderServicesGrid() {
         </div>
         <div class="service-title">${srv.title}</div>
         <div class="service-footer">
-          <span class="order-meta">⏱️ ${srv.deliveryTime || "فوري"}</span>
+          <span class="order-meta"> ${srv.deliveryTime || "فوري"}</span>
           <div>
             ${srv.salePrice < srv.regularPrice ? `<span class="strike-price">$${Number(srv.regularPrice).toFixed(2)}</span>` : ""}
             <span class="service-price">$${Number(srv.salePrice).toFixed(2)}</span>
@@ -193,38 +213,38 @@ function renderIdentitySection() {
 
   card.style.display = "block";
   document.getElementById("identityName").textContent = currentUser.fullName;
-  document.getElementById("identityMeta").textContent = `${currentUser.contact} • رقم الحساب: ${currentUser.id}`;
+  document.getElementById("identityMeta").textContent = `${currentUser.contact}  رقم الحساب: ${currentUser.id}`;
 
   const pill = document.getElementById("identityStatusPill");
   const headerKyc = document.getElementById("userKycBadge");
 
   if (currentUser.kycStatus === "verified") {
     pill.className = "pill ok";
-    pill.textContent = "موثّق بالبطاقة ✓";
+    pill.textContent = "موثق بالبطاقة ";
     headerKyc.className = "badge kyc-ok";
-    headerKyc.textContent = "موثّق ✓";
-    statusEl.textContent = `حسابك موثّق بالكامل (رقم البطاقة: ${currentUser.idCardNumber || "معتمد"})`;
+    headerKyc.textContent = "موثق ";
+    statusEl.textContent = `حسابك موثق بالكامل (رقم البطاقة: ${currentUser.idCardNumber || "معتمد"})`;
     rejectNote.style.display = "none";
   } else if (currentUser.kycStatus === "pending_owner") {
     pill.className = "pill wait";
-    pill.textContent = "بانتظار موافقة المدير";
+    pill.textContent = "بانتظار موافقة المالك";
     headerKyc.className = "badge kyc-wait";
-    headerKyc.textContent = "قيد موافقة المدير";
-    statusEl.textContent = "تم رفع البطاقة بنجاح، وحسابك الآن بانتظار موافقة المدير.";
+    headerKyc.textContent = "قيد موافقة المالك";
+    statusEl.textContent = "تم رفع البطاقة بنجاح وحسابك الآن بانتظار موافقة المالك.";
     rejectNote.style.display = "none";
   } else if (currentUser.kycStatus === "rejected") {
     pill.className = "pill no";
-    pill.textContent = "مرفوض — أعد رفع البطاقة";
+    pill.textContent = "مرفوض - أعد رفع البطاقة";
     headerKyc.className = "badge kyc-wait";
     headerKyc.textContent = "مرفوض";
-    statusEl.textContent = "تم رفض طلب التوثيق السابق، يمكنك إعادة إرسال صورة أوضح.";
+    statusEl.textContent = "تم رفض طلب التوثيق السابق يمكنك إعادة إرسال صورة أوضح.";
     rejectNote.textContent = `سبب الرفض: ${currentUser.kycRejectionReason || "يرجى مراجعة البيانات"}`;
     rejectNote.style.display = "block";
   } else {
     pill.className = "pill wait";
-    pill.textContent = "غير موثّق";
+    pill.textContent = "غير موثق";
     headerKyc.className = "badge kyc-wait";
-    headerKyc.textContent = "غير موثّق";
+    headerKyc.textContent = "غير موثق";
     statusEl.textContent = "لم يتم توثيق الحساب بالبطاقة بعد.";
     rejectNote.style.display = "none";
   }
@@ -240,12 +260,12 @@ function renderPlans(plans) {
           <strong>${plan.name}</strong>
           <span class="pill ok">${plan.badge}</span>
         </div>
-        <div class="plan-price">${plan.price === 0 ? "مجاناً" : `$${Number(plan.price).toFixed(2)} / شهر`}</div>
+        <div class="plan-price">${plan.price === 0 ? "مجانا" : `$${Number(plan.price).toFixed(2)} / شهر`}</div>
         <ul class="plan-features">
           ${(plan.features || []).map(f => `<li>${f}</li>`).join("")}
         </ul>
         ${isCurrent
-          ? `<button type="button" class="btn ghost full" disabled>✓ باقتك الحالية</button>`
+          ? `<button type="button" class="btn ghost full" disabled> باقتك الحالية</button>`
           : plan.price > 0
             ? `<button type="button" class="btn primary full" onclick="subscribePlan('${plan.id}')">تفعيل الباقة</button>`
             : ``}
@@ -292,7 +312,7 @@ function copyOrderId() {
 function renderOrders(orders) {
   const container = document.getElementById("ordersList");
   if (!currentUser) {
-    container.innerHTML = `<div class="order-meta">سجّل الدخول لعرض عملياتك.</div>`;
+    container.innerHTML = `<div class="order-meta">سجل الدخول لعرض عملياتك.</div>`;
     return;
   }
   if (!orders.length) {
@@ -305,7 +325,7 @@ function renderOrders(orders) {
       <div class="order-item">
         <div>
           <div><strong>${o.serviceTitle}</strong> <span class="order-meta">(${sc.badge})</span></div>
-          <div class="order-meta">${o.targetAccount} • ${o.id}</div>
+          <div class="order-meta">${o.targetAccount}  ${o.id}</div>
         </div>
         <div style="text-align:left;">
           <div><strong>$${Number(o.pricePaid).toFixed(2)}</strong></div>
@@ -319,7 +339,7 @@ function renderOrders(orders) {
 function renderUserDeposits(deposits) {
   const userList = document.getElementById("userDepositsList");
   if (!currentUser) {
-    userList.innerHTML = `<div class="order-meta">سجّل الدخول لعرض الإيداعات.</div>`;
+    userList.innerHTML = `<div class="order-meta">سجل الدخول لعرض الإيداعات.</div>`;
     return;
   }
   const pill = (st) => st === "Approved"
@@ -330,7 +350,7 @@ function renderUserDeposits(deposits) {
     <div class="order-item">
       <div>
         <div><strong>$${Number(d.amount).toFixed(2)}</strong> عبر ${d.method}</div>
-        <div class="order-meta">مرجع: ${d.reference} • ${d.id}</div>
+        <div class="order-meta">مرجع: ${d.reference}  ${d.id}</div>
       </div>
       <div>${pill(d.status)}</div>
     </div>
@@ -347,10 +367,10 @@ async function loadAdminOverview() {
   document.getElementById("adminContentBox").style.display = "grid";
 
   const isOwner = data.role === "owner";
-  document.getElementById("activeRoleLabel").textContent = isOwner ? "المدير / المالك (Admin)" : "مشرف (Moderator)";
+  document.getElementById("activeRoleLabel").textContent = isOwner ? "المالك (Owner)" : "مشرف (Moderator)";
   document.getElementById("rolePermissionsDesc").textContent = isOwner
-    ? "صلاحية كاملة: إدارة المستخدمين والأرصدة والحظر، اعتماد البطاقات، إدارة الخدمات، وتعديل الربح."
-    : "صلاحية إشرافية: مراجعة طلبات الإيداع وعرض طلبات التوثيق.";
+    ? "صلاحية كاملة: اعتماد/رفض البطاقات والإيداعات إضافة الخدمات وتعديل الأرباح."
+    : "صلاحية إشرافية: مراجعة طلبات الإيداع وعرض الحالات.";
   document.getElementById("ownerOnlySection").style.display = isOwner ? "grid" : "none";
 
   const totalProfit = (data.orders || []).reduce((acc, item) => acc + Number(item.profit || 0), 0);
@@ -364,114 +384,45 @@ async function loadAdminOverview() {
   document.getElementById("adminKycList").innerHTML = (data.kycRequests || []).length
     ? data.kycRequests.map(k => {
       const kPill = k.status === "Approved"
-        ? `<span class="pill ok">معتمد ✓</span>`
-        : k.status === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">بانتظار المدير</span>`;
+        ? `<span class="pill ok">معتمد </span>`
+        : k.status === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">بانتظار المالك</span>`;
       return `
         <div class="order-item">
           <div>
-            <div><strong>${k.idFullName}</strong> — بطاقة: <strong>${k.idCardNumber}</strong></div>
-            <div class="order-meta">الحساب: ${k.userName} (${k.userContact}) ${k.cardImageUrl ? `• <a href="${k.cardImageUrl}" target="_blank" style="color:#818cf8;">عرض صورة البطاقة</a>` : ""}</div>
+            <div><strong>${k.idFullName}</strong> - بطاقة: <strong>${k.idCardNumber}</strong></div>
+            <div class="order-meta">الحساب: ${k.userName} (${k.userContact}) ${k.cardImageUrl ? ` <a href="${k.cardImageUrl}" target="_blank" style="color:#818cf8;">عرض صورة البطاقة</a>` : ""}</div>
           </div>
           <div class="row">
             ${(k.status === "Pending" && isOwner) ? `
-              <button type="button" class="btn success sm" onclick="handleKycAction('${k.id}', 'approve')">✅ موافقة المدير</button>
-              <button type="button" class="btn danger sm" onclick="handleKycAction('${k.id}', 'reject')">❌ رفض</button>
+              <button type="button" class="btn success sm" onclick="handleKycAction('${k.id}', 'approve')"> موافقة المالك</button>
+              <button type="button" class="btn danger sm" onclick="handleKycAction('${k.id}', 'reject')"> رفض</button>
             ` : kPill}
           </div>
         </div>
       `;
     }).join("")
-    : `<div class="order-meta">لا توجد طلبات توثيق بالبطاقة حالياً.</div>`;
+    : `<div class="order-meta">لا توجد طلبات توثيق بالبطاقة حاليا.</div>`;
 
   const depPill = (st) => st === "Approved"
     ? `<span class="pill ok">مقبول</span>`
-    : st === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">معلّق</span>`;
+    : st === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">معلق</span>`;
 
   document.getElementById("adminDepositsList").innerHTML = (data.deposits || []).length
     ? data.deposits.map(d => `
       <div class="order-item">
         <div>
-          <div><strong>$${Number(d.amount).toFixed(2)}</strong> — ${d.userName || "مستخدم"} (${d.method})</div>
-          <div class="order-meta">مرجع: ${d.reference} ${d.receiptUrl ? `• <a href="${d.receiptUrl}" target="_blank" style="color:#818cf8;">عرض الإيصال</a>` : ""}</div>
+          <div><strong>$${Number(d.amount).toFixed(2)}</strong> - ${d.userName || "مستخدم"} (${d.method})</div>
+          <div class="order-meta">مرجع: ${d.reference} ${d.receiptUrl ? ` <a href="${d.receiptUrl}" target="_blank" style="color:#818cf8;">عرض الإيصال</a>` : ""}</div>
         </div>
         <div class="row">
           ${d.status === "Pending" ? `
-            <button type="button" class="btn success sm" onclick="handleDepositAction('${d.id}', 'approve')">✅ قبول</button>
-            <button type="button" class="btn danger sm" onclick="handleDepositAction('${d.id}', 'reject')">❌ رفض</button>
+            <button type="button" class="btn success sm" onclick="handleDepositAction('${d.id}', 'approve')"> قبول</button>
+            <button type="button" class="btn danger sm" onclick="handleDepositAction('${d.id}', 'reject')"> رفض</button>
           ` : depPill(d.status)}
         </div>
       </div>
     `).join("")
     : `<div class="order-meta">لا توجد إيداعات.</div>`;
-
-  document.getElementById("adminUsersList").innerHTML = (data.users || []).length
-    ? data.users.map(u => `
-      <div class="order-item">
-        <div>
-          <div><strong>${u.fullName}</strong> (${u.contact}) ${u.blocked ? `<span class="pill no">محظور</span>` : `<span class="pill ok">نشط</span>`}</div>
-          <div class="order-meta">الرصيد: <strong>$${Number(u.walletBalance).toFixed(2)}</strong> • الباقة: ${String(u.planId || "free").toUpperCase()} • التوثيق: ${u.kycStatus}</div>
-        </div>
-        <div class="row">
-          <button type="button" class="btn ghost sm" onclick="editUserBalance('${u.id}', ${Number(u.walletBalance).toFixed(2)})">💰 تعديل الرصيد</button>
-          <button type="button" class="btn ${u.blocked ? "success" : "danger"} sm" onclick="toggleUserBlock('${u.id}', ${!u.blocked})">${u.blocked ? "فك الحظر" : "حظر"}</button>
-        </div>
-      </div>
-    `).join("")
-    : `<div class="order-meta">لا يوجد مستخدمون مسجلون بعد.</div>`;
-
-  document.getElementById("adminServicesList").innerHTML = (data.services || []).map(s => `
-    <div class="order-item">
-      <div>
-        <div><strong>${s.title}</strong> — بيع: <strong>$${Number(s.salePrice).toFixed(2)}</strong></div>
-        <div class="order-meta">تكلفة المزود: $${Number(s.providerCost).toFixed(2)} • ${s.category}</div>
-      </div>
-      <div class="row">
-        <button type="button" class="btn ghost sm" onclick="editServiceCost('${s.id}', ${Number(s.providerCost).toFixed(2)})">✏️ تعديل التكلفة</button>
-        <button type="button" class="btn danger sm" onclick="deleteServiceItem('${s.id}')">🗑️ حذف</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-async function editUserBalance(userId, currentBal) {
-  const nextVal = prompt("أدخل الرصيد الجديد بالدولار ($):", currentBal);
-  if (nextVal === null) return;
-  const res = await fetch("/api/admin/users/update", {
-    method: "POST",
-    headers: apiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ userId, walletBalance: Number(nextVal) })
-  });
-  if (res.ok) await loadState();
-}
-
-async function toggleUserBlock(userId, blocked) {
-  const res = await fetch("/api/admin/users/update", {
-    method: "POST",
-    headers: apiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ userId, blocked })
-  });
-  if (res.ok) await loadState();
-}
-
-async function editServiceCost(serviceId, currentCost) {
-  const nextCost = prompt("أدخل سعر المزود الجديد ($):", currentCost);
-  if (nextCost === null) return;
-  const res = await fetch("/api/admin/services/manage", {
-    method: "POST",
-    headers: apiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ serviceId, action: "update", providerCost: Number(nextCost) })
-  });
-  if (res.ok) await loadState();
-}
-
-async function deleteServiceItem(serviceId) {
-  if (!confirm("هل أنت متأكد من حذف هذه الخدمة؟")) return;
-  const res = await fetch("/api/admin/services/manage", {
-    method: "POST",
-    headers: apiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ serviceId, action: "delete" })
-  });
-  if (res.ok) await loadState();
 }
 
 async function handleKycAction(kycId, action) {
@@ -501,11 +452,6 @@ async function handleDepositAction(depositId, action) {
 async function loadState() {
   const res = await fetch("/api/state", { headers: apiHeaders() });
   const data = await res.json();
-
-  if (res.status === 403 && authToken) {
-    authToken = "";
-    localStorage.removeItem("digiserve_token");
-  }
 
   currentUser = data.user || null;
   currentUserKyc = data.userKyc || null;

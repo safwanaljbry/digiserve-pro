@@ -25,7 +25,6 @@ function readStore() {
   parsed.deposits = parsed.deposits || [];
   parsed.orders = parsed.orders || [];
   parsed.plans = parsed.plans || [];
-  parsed.services = parsed.services || [];
   return parsed;
 }
 
@@ -67,7 +66,7 @@ function parseBody(req) {
     let body = "";
     req.on("data", chunk => {
       body += chunk.toString("utf8");
-      if (body.length > 8 * 1024 * 1024) reject(new Error("حجم البيانات كبير جداً"));
+      if (body.length > 8 * 1024 * 1024) reject(new Error("حجم البيانات كبير جدا"));
     });
     req.on("end", () => {
       try {
@@ -101,8 +100,6 @@ function sanitizeUser(user) {
     id: user.id,
     fullName: user.fullName,
     contact: user.contact,
-    role: user.role || "user",
-    blocked: Boolean(user.blocked),
     verified: Boolean(user.verified),
     kycStatus: user.kycStatus || "unverified",
     kycRejectionReason: user.kycRejectionReason || "",
@@ -140,17 +137,17 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(filePath).pipe(res);
   }
 
-  // تسجيل حساب جديد (صلاحية مستخدم افتراضية user)
+  // تسجيل حساب جديد مع رمز تحقق سريع OTP
   if (req.method === "POST" && pathname === "/api/auth/register") {
     try {
       const { fullName, contact, password } = await parseBody(req);
       const cleanContact = String(contact || "").trim().toLowerCase();
       if (!fullName || !cleanContact || !password || String(password).length < 6) {
-        return sendJson(res, 400, { error: "أدخل الاسم الكامل، البريد/الهاتف، وكلمة مرور من 6 أحرف على الأقل." });
+        return sendJson(res, 400, { error: "أدخل الاسم الكامل البريد/الهاتف وكلمة مرور من 6 أحرف على الأقل." });
       }
       const store = readStore();
       if (store.users.some(u => u.contact === cleanContact)) {
-        return sendJson(res, 400, { error: "هذا البريد أو رقم الهاتف مسجل مسبقاً." });
+        return sendJson(res, 400, { error: "هذا البريد أو رقم الهاتف مسجل مسبقا." });
       }
 
       const otpCode = String(Math.floor(100000 + Math.random() * 900000));
@@ -158,8 +155,6 @@ const server = http.createServer(async (req, res) => {
         id: `USR-${Date.now()}`,
         fullName: String(fullName).trim(),
         contact: cleanContact,
-        role: "user",
-        blocked: false,
         passwordHash: hashPassword(password),
         verified: false,
         kycStatus: "unverified",
@@ -188,85 +183,35 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // تسجيل الدخول
-  if (req.method === "POST" && pathname === "/api/auth/login") {
+  // التحقق برمز OTP
+  if (req.method === "POST" && pathname === "/api/auth/verify-otp") {
     try {
-      const { contact, password } = await parseBody(req);
-      const cleanContact = String(contact || "").trim().toLowerCase();
       const store = readStore();
-      const user = store.users.find(u => u.contact === cleanContact);
-      if (!user || !verifyPassword(password, user.passwordHash)) {
-        return sendJson(res, 401, { error: "بيانات الدخول غير صحيحة." });
+      const user = getAuthenticatedUser(req, store);
+      if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول أولا." });
+      const { otp } = await parseBody(req);
+      if (String(otp).trim() !== String(user.otpCode)) {
+        return sendJson(res, 400, { error: "رمز التحقق غير صحيح." });
       }
-      if (user.blocked) {
-        return sendJson(res, 403, { error: "هذا الحساب موقوف من الإدارة." });
-      }
-      const token = crypto.randomBytes(24).toString("hex");
-      store.sessions[token] = user.id;
+      user.verified = true;
+      user.otpCode = null;
       writeStore(store);
-      return sendJson(res, 200, {
-        message: `مرحباً بك، ${user.fullName}`,
-        token,
-        user: sanitizeUser(user)
-      });
+      return sendJson(res, 200, { message: "تم التحقق الأولي بنجاح ", user: sanitizeUser(user) });
     } catch {
-      return sendJson(res, 400, { error: "تعذر تسجيل الدخول." });
+      return sendJson(res, 400, { error: "تعذر التحقق." });
     }
   }
 
-  // تسجيل الخروج
-  if (req.method === "POST" && pathname === "/api/auth/logout") {
-    const store = readStore();
-    const authHeader = req.headers["authorization"] || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (token && store.sessions[token]) {
-      delete store.sessions[token];
-      writeStore(store);
-    }
-    return sendJson(res, 200, { message: "تم تسجيل الخروج." });
-  }
-
-  // جلب الحالة العامة
-  if (req.method === "GET" && pathname === "/api/state") {
-    const store = readStore();
-    const user = getAuthenticatedUser(req, store);
-    if (user && user.blocked) {
-      return sendJson(res, 403, { error: "هذا الحساب موقوف من الإدارة." });
-    }
-    const activeTier = user ? user.planId : "free";
-
-    const services = store.services.map(srv => ({
-      ...srv,
-      regularPrice: calculateSalePrice(srv.providerCost, store.profitMarginPercent, "free"),
-      salePrice: calculateSalePrice(srv.providerCost, store.profitMarginPercent, activeTier)
-    }));
-
-    const userOrders = user ? store.orders.filter(o => o.userId === user.id) : [];
-    const userDeposits = user ? store.deposits.filter(d => d.userId === user.id) : [];
-    const userKyc = user ? store.kycRequests.find(k => k.userId === user.id) || null : null;
-
-    return sendJson(res, 200, {
-      user: sanitizeUser(user),
-      userKyc,
-      profitMarginPercent: store.profitMarginPercent,
-      plans: store.plans,
-      services,
-      orders: userOrders,
-      deposits: userDeposits
-    });
-  }
-
-  // تقديم طلب توثيق الحساب بالبطاقة
+  // تقديم طلب توثيق الحساب بالبطاقة (ينتظر موافقة المالك)
   if (req.method === "POST" && pathname === "/api/kyc/submit") {
     try {
       const store = readStore();
       const user = getAuthenticatedUser(req, store);
-      if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول أولاً." });
-      if (user.blocked) return sendJson(res, 403, { error: "الحساب موقوف." });
+      if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول أولا." });
 
       const { idCardNumber, idFullName, cardImage } = await parseBody(req);
       if (!idCardNumber || !String(idCardNumber).trim() || !idFullName || !String(idFullName).trim()) {
-        return sendJson(res, 400, { error: "يرجى إدخال رقم البطاقة والاسم الكامل." });
+        return sendJson(res, 400, { error: "يرجى إدخال رقم البطاقة والاسم الكامل كما في البطاقة." });
       }
 
       const cardImageUrl = saveBase64Image(cardImage, "idcard");
@@ -294,13 +239,76 @@ const server = http.createServer(async (req, res) => {
       writeStore(store);
 
       return sendJson(res, 201, {
-        message: "تم رفع البطاقة بنجاح، وحسابك الآن بانتظار موافقة المدير.",
+        message: "تم رفع بيانات البطاقة بنجاح وحسابك الآن بانتظار موافقة المالك.",
         user: sanitizeUser(user),
         kyc: kycRecord
       });
     } catch {
-      return sendJson(res, 400, { error: "تعذر إرسال طلب التوثيق." });
+      return sendJson(res, 400, { error: "تعذر إرسال طلب توثيق البطاقة." });
     }
+  }
+
+  // تسجيل الدخول
+  if (req.method === "POST" && pathname === "/api/auth/login") {
+    try {
+      const { contact, password } = await parseBody(req);
+      const cleanContact = String(contact || "").trim().toLowerCase();
+      const store = readStore();
+      const user = store.users.find(u => u.contact === cleanContact);
+      if (!user || !verifyPassword(password, user.passwordHash)) {
+        return sendJson(res, 401, { error: "بيانات الدخول غير صحيحة." });
+      }
+      const token = crypto.randomBytes(24).toString("hex");
+      store.sessions[token] = user.id;
+      writeStore(store);
+      return sendJson(res, 200, {
+        message: `مرحبا بك ${user.fullName}`,
+        token,
+        user: sanitizeUser(user),
+        demoOtp: user.verified ? null : user.otpCode
+      });
+    } catch {
+      return sendJson(res, 400, { error: "تعذر تسجيل الدخول." });
+    }
+  }
+
+  // تسجيل الخروج
+  if (req.method === "POST" && pathname === "/api/auth/logout") {
+    const store = readStore();
+    const authHeader = req.headers["authorization"] || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (token && store.sessions[token]) {
+      delete store.sessions[token];
+      writeStore(store);
+    }
+    return sendJson(res, 200, { message: "تم تسجيل الخروج." });
+  }
+
+  // جلب الحالة العامة
+  if (req.method === "GET" && pathname === "/api/state") {
+    const store = readStore();
+    const user = getAuthenticatedUser(req, store);
+    const activeTier = user ? user.planId : "free";
+
+    const services = store.services.map(srv => ({
+      ...srv,
+      regularPrice: calculateSalePrice(srv.providerCost, store.profitMarginPercent, "free"),
+      salePrice: calculateSalePrice(srv.providerCost, store.profitMarginPercent, activeTier)
+    }));
+
+    const userOrders = user ? store.orders.filter(o => o.userId === user.id) : [];
+    const userDeposits = user ? store.deposits.filter(d => d.userId === user.id) : [];
+    const userKyc = user ? store.kycRequests.find(k => k.userId === user.id) || null : null;
+
+    return sendJson(res, 200, {
+      user: sanitizeUser(user),
+      userKyc,
+      profitMarginPercent: store.profitMarginPercent,
+      plans: store.plans,
+      services,
+      orders: userOrders,
+      deposits: userDeposits
+    });
   }
 
   // الاشتراك في باقة
@@ -308,14 +316,13 @@ const server = http.createServer(async (req, res) => {
     try {
       const store = readStore();
       const user = getAuthenticatedUser(req, store);
-      if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول أولاً." });
-      if (user.blocked) return sendJson(res, 403, { error: "الحساب موقوف." });
+      if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول أولا." });
 
       const { planId } = await parseBody(req);
       const plan = store.plans.find(p => p.id === planId);
       if (!plan || plan.price <= 0) return sendJson(res, 400, { error: "الباقة غير متاحة للاشتراك." });
       if (user.walletBalance < plan.price) {
-        return sendJson(res, 400, { error: "رصيد المحفظة غير كافٍ لتفعيل الباقة." });
+        return sendJson(res, 400, { error: "رصيد المحفظة غير كاف لتفعيل الباقة." });
       }
 
       user.walletBalance = Number((user.walletBalance - plan.price).toFixed(2));
@@ -349,12 +356,11 @@ const server = http.createServer(async (req, res) => {
       const store = readStore();
       const user = getAuthenticatedUser(req, store);
       if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول لشحن المحفظة." });
-      if (user.blocked) return sendJson(res, 403, { error: "الحساب موقوف." });
 
       const { amount, method, reference, receiptImage } = await parseBody(req);
       const numericAmount = Number(amount);
       if (!numericAmount || numericAmount <= 0 || !reference || !String(reference).trim()) {
-        return sendJson(res, 400, { error: "أدخل مبلغاً صحيحاً ورقم مرجع التحويل." });
+        return sendJson(res, 400, { error: "أدخل مبلغا صحيحا ورقم مرجع التحويل." });
       }
 
       const receiptUrl = saveBase64Image(receiptImage, "receipt");
@@ -385,7 +391,6 @@ const server = http.createServer(async (req, res) => {
       const store = readStore();
       const user = getAuthenticatedUser(req, store);
       if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول لإتمام الشراء." });
-      if (user.blocked) return sendJson(res, 403, { error: "الحساب موقوف من الإدارة." });
 
       const { serviceId, targetAccount } = await parseBody(req);
       if (!serviceId || !targetAccount || !String(targetAccount).trim()) {
@@ -397,7 +402,7 @@ const server = http.createServer(async (req, res) => {
 
       const salePrice = calculateSalePrice(service.providerCost, store.profitMarginPercent, user.planId || "free");
       if (user.walletBalance < salePrice) {
-        return sendJson(res, 400, { error: "رصيد المحفظة غير كافٍ لإتمام الطلب." });
+        return sendJson(res, 400, { error: "رصيد المحفظة غير كاف لإتمام الطلب." });
       }
 
       user.walletBalance = Number((user.walletBalance - salePrice).toFixed(2));
@@ -432,66 +437,32 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // لوحة الإدارة والصلاحيات الكاملة
+  // لوحة الإدارة والصلاحيات (owner / moderator)
   if (req.method === "GET" && pathname === "/api/admin/overview") {
     const store = readStore();
     const role = getStaffRole(req, store);
     if (!role) return sendJson(res, 401, { error: "رمز الدخول الإداري غير صحيح." });
-
-    const pricedServices = store.services.map(srv => ({
-      ...srv,
-      salePrice: calculateSalePrice(srv.providerCost, store.profitMarginPercent, "free")
-    }));
 
     return sendJson(res, 200, {
       role,
       profitMarginPercent: store.profitMarginPercent,
       usersCount: store.users.length,
       users: store.users.map(sanitizeUser),
-      services: pricedServices,
       kycRequests: store.kycRequests,
       deposits: store.deposits,
       orders: store.orders
     });
   }
 
-  // إدارة المستخدمين: تعديل الرصيد، حظر/فك حظر، أو تغيير الباقة (المدير/المالك فقط)
-  if (req.method === "POST" && pathname === "/api/admin/users/update") {
-    try {
-      const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
-        return sendJson(res, 403, { error: "إدارة المستخدمين والأرصدة متاحة للمدير فقط." });
-      }
-      const { userId, walletBalance, blocked, planId } = await parseBody(req);
-      const targetUser = store.users.find(u => u.id === userId);
-      if (!targetUser) return sendJson(res, 404, { error: "المستخدم غير موجود." });
-
-      if (walletBalance !== undefined && walletBalance !== null && walletBalance !== "") {
-        const numBal = Number(walletBalance);
-        if (Number.isNaN(numBal) || numBal < 0) return sendJson(res, 400, { error: "رصيد غير صالح." });
-        targetUser.walletBalance = Number(numBal.toFixed(2));
-      }
-      if (typeof blocked === "boolean") {
-        targetUser.blocked = blocked;
-      }
-      if (planId && ["free", "pro", "merchant"].includes(String(planId))) {
-        targetUser.planId = String(planId);
-      }
-
-      writeStore(store);
-      return sendJson(res, 200, { message: "تم تحديث بيانات المستخدم.", user: sanitizeUser(targetUser) });
-    } catch {
-      return sendJson(res, 400, { error: "تعذر تحديث المستخدم." });
-    }
-  }
-
-  // موافقة أو رفض توثيق البطاقة (المدير/المالك فقط)
+  // موافقة أو رفض توثيق البطاقة (يتطلب صلاحية المالك owner)
   if (req.method === "POST" && pathname === "/api/admin/kyc/action") {
     try {
       const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
-        return sendJson(res, 403, { error: "اعتماد أو رفض البطاقات متاح للمدير فقط." });
+      const role = getStaffRole(req, store);
+      if (role !== "owner") {
+        return sendJson(res, 403, { error: "اعتماد أو رفض توثيق البطاقات متاح لصلاحية المالك فقط." });
       }
+
       const { kycId, action, reason } = await parseBody(req);
       const record = store.kycRequests.find(k => k.id === kycId);
       if (!record) return sendJson(res, 404, { error: "طلب التوثيق غير موجود." });
@@ -517,13 +488,13 @@ const server = http.createServer(async (req, res) => {
       }
 
       writeStore(store);
-      return sendJson(res, 200, { message: "تم تحديث حالة التوثيق." });
+      return sendJson(res, 200, { message: "تم تحديث حالة توثيق الحساب." });
     } catch {
-      return sendJson(res, 400, { error: "تعذر تحديث التوثيق." });
+      return sendJson(res, 400, { error: "تعذر تحديث حالة التوثيق." });
     }
   }
 
-  // قبول أو رفض الإيداعات (المدير والمشرف)
+  // قبول أو رفض الإيداعات (متاح للمالك والمشرف)
   if (req.method === "POST" && pathname === "/api/admin/deposits/action") {
     try {
       const store = readStore();
@@ -533,7 +504,7 @@ const server = http.createServer(async (req, res) => {
       const { depositId, action } = await parseBody(req);
       const dep = store.deposits.find(d => d.id === depositId);
       if (!dep) return sendJson(res, 404, { error: "طلب الإيداع غير موجود." });
-      if (dep.status !== "Pending") return sendJson(res, 400, { error: "تمت معالجة الطلب مسبقاً." });
+      if (dep.status !== "Pending") return sendJson(res, 400, { error: "تمت معالجة الطلب مسبقا." });
 
       if (action === "approve") {
         dep.status = "Approved";
@@ -551,12 +522,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // إضافة خدمة جديدة (المدير/المالك)
+  // إضافة خدمة جديدة (صلاحية المالك)
   if (req.method === "POST" && pathname === "/api/admin/services") {
     try {
       const store = readStore();
       if (getStaffRole(req, store) !== "owner") {
-        return sendJson(res, 403, { error: "إضافة الخدمات متاحة للمدير فقط." });
+        return sendJson(res, 403, { error: "إضافة الخدمات متاحة لصلاحية المالك فقط." });
       }
       const { title, category, providerCost, inputLabel, deliveryTime, sceneType } = await parseBody(req);
       if (!title || !category || Number(providerCost) <= 0) {
@@ -581,38 +552,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // تعديل أو حذف خدمة (المدير/المالك)
-  if (req.method === "POST" && pathname === "/api/admin/services/manage") {
-    try {
-      const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
-        return sendJson(res, 403, { error: "تعديل أو حذف الخدمات متاح للمدير فقط." });
-      }
-      const { serviceId, action, title, providerCost } = await parseBody(req);
-      const idx = store.services.findIndex(s => s.id === serviceId);
-      if (idx === -1) return sendJson(res, 404, { error: "الخدمة غير موجودة." });
-
-      if (action === "delete") {
-        store.services.splice(idx, 1);
-      } else {
-        if (title && String(title).trim()) store.services[idx].title = String(title).trim();
-        if (providerCost !== undefined && Number(providerCost) > 0) {
-          store.services[idx].providerCost = Number(Number(providerCost).toFixed(2));
-        }
-      }
-      writeStore(store);
-      return sendJson(res, 200, { message: "تم تحديث قائمة الخدمات." });
-    } catch {
-      return sendJson(res, 400, { error: "تعذر تحديث الخدمة." });
-    }
-  }
-
-  // تعديل هامش الربح (المدير/المالك)
+  // تعديل هامش الربح (صلاحية المالك)
   if (req.method === "POST" && pathname === "/api/settings") {
     try {
       const store = readStore();
       if (getStaffRole(req, store) !== "owner") {
-        return sendJson(res, 403, { error: "تعديل نسبة الربح متاح للمدير فقط." });
+        return sendJson(res, 403, { error: "تعديل نسبة الربح متاح لصلاحية المالك فقط." });
       }
       const { profitMarginPercent } = await parseBody(req);
       const margin = Number(profitMarginPercent);
