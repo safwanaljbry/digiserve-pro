@@ -1,0 +1,5 @@
+node_modules/
+.backups/
+.env
+backend/uploads/*
+!backend/uploads/.gitkeep

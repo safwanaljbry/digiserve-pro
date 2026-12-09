@@ -1,0 +1,132 @@
+{
+  "adminPin": "1234",
+  "profitMarginPercent": 22,
+  "plans": [
+    {
+      "id": "free",
+      "name": "الباقة الأساسية (Starter)",
+      "price": 0,
+      "discountPercent": 0,
+      "durationDays": 0,
+      "badge": "مجانية",
+      "features": [
+        "وصول لجميع الخدمات الرقمية",
+        "تنفيذ تلقائي فوري 24/7",
+        "محفظة إلكترونية داخلية"
+      ]
+    },
+    {
+      "id": "pro",
+      "name": "باقة التوفير (Pro)",
+      "price": 4.99,
+      "discountPercent": 8,
+      "durationDays": 30,
+      "badge": "الأكثر طلباً",
+      "features": [
+        "خصم تلقائي 8% على كل الطلبات",
+        "أولوية قصوى في طابور التنفيذ",
+        "شارة حساب Pro مميز"
+      ]
+    },
+    {
+      "id": "merchant",
+      "name": "باقة التجار والموزعين (VIP Merchant)",
+      "price": 14.99,
+      "discountPercent": 15,
+      "durationDays": 30,
+      "badge": "للتجار والمحلات",
+      "features": [
+        "خصم جملة 15% على جميع الخدمات",
+        "مناسبة لأصحاب المحلات والموزعين",
+        "إيصالات رقمية فورية لعملائك"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "pubg-60-uc",
+      "category": "شحن ألعاب",
+      "title": "PUBG Mobile - 60 UC",
+      "badge": "فوري",
+      "iconType": "game",
+      "accent": "#f59e0b",
+      "providerCost": 0.8,
+      "inputLabel": "معرف اللاعب (Player ID)",
+      "deliveryTime": "أقل من 30 ثانية"
+    },
+    {
+      "id": "pubg-325-uc",
+      "category": "شحن ألعاب",
+      "title": "PUBG Mobile - 325 UC + 42 Free",
+      "badge": "توفير",
+      "iconType": "game",
+      "accent": "#eab308",
+      "providerCost": 3.85,
+      "inputLabel": "معرف اللاعب (Player ID)",
+      "deliveryTime": "أقل من 30 ثانية"
+    },
+    {
+      "id": "chatgpt-plus-1m",
+      "category": "اشتراكات AI",
+      "title": "ChatGPT Plus - اشتراك شهر رسمي",
+      "badge": "مضمون 100%",
+      "iconType": "ai",
+      "accent": "#10b981",
+      "providerCost": 15,
+      "inputLabel": "البريد الإلكتروني للحساب",
+      "deliveryTime": "خلال 10 دقائق"
+    },
+    {
+      "id": "canva-pro-1y",
+      "category": "اشتراكات رقمية",
+      "title": "Canva Pro - تفعيل رسمي لمدة سنة",
+      "badge": "عرض خاص",
+      "iconType": "design",
+      "accent": "#06b6d4",
+      "providerCost": 5,
+      "inputLabel": "البريد الإلكتروني المراد دعوته",
+      "deliveryTime": "فوري"
+    },
+    {
+      "id": "psn-20-usd",
+      "category": "بطاقات رقمية",
+      "title": "بطاقة PlayStation Store $20 (US)",
+      "badge": "كود فوري",
+      "iconType": "card",
+      "accent": "#3b82f6",
+      "providerCost": 17.5,
+      "inputLabel": "البريد الإلكتروني لاستلام الكود",
+      "deliveryTime": "فوري"
+    },
+    {
+      "id": "smm-insta-1k",
+      "category": "خدمات تواصل",
+      "title": "1000 متابع انستغرام حقيقي ومستقر",
+      "badge": "سرعة عالية",
+      "iconType": "social",
+      "accent": "#ec4899",
+      "providerCost": 1.4,
+      "inputLabel": "رابط الحساب العام",
+      "deliveryTime": "يبدأ خلال 5 دقائق"
+    }
+  ],
+  "users": [
+    {
+      "id": "USR-1796850028031",
+      "fullName": "صفوان",
+      "contact": "ajj@gmail.com",
+      "passwordHash": "624f18afd41799448e0e30d07f65f703:163a07ec785ec0ea8267bd021f75350edf1bd58bf342091e1dc635e71b3da005b26034e6cdd414358027115173795cd82c5e0e1c13ea97b2e1515c588429dab9",
+      "verified": true,
+      "otpCode": null,
+      "walletBalance": 0,
+      "planId": "free",
+      "planExpiresAt": null,
+      "createdAt": "2026-12-09T21:00:28.074Z"
+    }
+  ],
+  "sessions": {
+    "8b0a82aa8f1e248354cc5b8fe8d1cf407f1e2d81e121658a": "USR-1796850028031"
+  },
+  "deposits": [],
+  "orders": []
+}
