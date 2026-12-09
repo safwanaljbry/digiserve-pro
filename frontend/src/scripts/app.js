@@ -662,3 +662,40 @@ document.getElementById("settingsForm").addEventListener("submit", async (e) => 
 });
 
 loadState();
+const ROUTE_PATHS = {
+  home: "/",
+  kyc: "/kyc",
+  wallet: "/wallet",
+  owner: "/owner",
+  developer: "/developer",
+  admin: "/admin"
+};
+
+function switchTab(tabName) {
+  const targetTab = ROUTE_PATHS[tabName] ? tabName : "home";
+  const targetUrl = ROUTE_PATHS[targetTab];
+
+  document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+  document.getElementById(`tab-${targetTab}`)?.classList.add("active");
+  document.querySelector(`.nav-btn[data-tab="${targetTab}"]`)?.classList.add("active");
+
+  if (window.location.pathname !== targetUrl) {
+    window.history.pushState({ page: targetTab }, "", targetUrl);
+  }
+}
+
+window.addEventListener("popstate", () => {
+  const pathKey = Object.keys(ROUTE_PATHS).find(k => ROUTE_PATHS[k] === window.location.pathname) || "home";
+  document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+  document.getElementById(`tab-${pathKey}`)?.classList.add("active");
+  document.querySelector(`.nav-btn[data-tab="${pathKey}"]`)?.classList.add("active");
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  const initialPage = window.__INITIAL_PAGE__ ||
+    Object.keys(ROUTE_PATHS).find(k => ROUTE_PATHS[k] === window.location.pathname) ||
+    "home";
+  switchTab(initialPage);
+});
