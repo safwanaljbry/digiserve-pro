@@ -729,3 +729,106 @@ function quickTopupAndSelect() {
   const amtEl = document.getElementById("depositAmount");
   if (amtEl) setTimeout(() => amtEl.focus(), 180);
 }
+
+function syncJeebSessionGate() {
+  const isLoggedIn = Boolean(authToken && currentUser);
+  const container = document.querySelector("main.container");
+  const bottomNav = document.querySelector(".bottom-nav");
+  const activeTab = document.querySelector(".tab-panel.active")?.id || "tab-home";
+  const isAdminTab = activeTab === "tab-admin";
+
+  const sectionsToGate = [
+    "walletIdentityCard",
+    "categoriesGrid",
+    "servicesVisualGrid",
+    "checkoutCard",
+    "plansGrid",
+    "ordersList",
+    "userDepositsList"
+  ];
+
+  sectionsToGate.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!isLoggedIn) {
+      el.style.setProperty("display", "none", "important");
+    } else {
+      el.style.removeProperty("display");
+    }
+  });
+
+  document.querySelectorAll(".search-box, .section-title").forEach(el => {
+    if (!isLoggedIn) {
+      el.style.setProperty("display", "none", "important");
+    } else {
+      el.style.removeProperty("display");
+    }
+  });
+
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    const tab = btn.dataset.tab;
+    if (!isLoggedIn) {
+      btn.style.setProperty("display", tab === "admin" ? "" : "none", "important");
+    } else {
+      btn.style.removeProperty("display");
+    }
+  });
+
+  if (bottomNav) {
+    const visibleButtons = Array.from(bottomNav.querySelectorAll(".nav-btn")).filter(
+      b => getComputedStyle(b).display !== "none"
+    );
+    bottomNav.style.gridTemplateColumns = `repeat(${Math.max(visibleButtons.length, 1)}, minmax(0, 1fr))`;
+  }
+
+  let gateEl = document.getElementById("jeebLockedGate");
+  if (!isLoggedIn && !isAdminTab) {
+    if (!gateEl && container) {
+      gateEl = document.createElement("section");
+      gateEl.id = "jeebLockedGate";
+      gateEl.className = "jeeb-gate-card";
+      gateEl.innerHTML = `
+        <div class="jeeb-gate-icon">🔐</div>
+        <h2 style="margin:0;">محفظة DigiServe PRO</h2>
+        <p class="order-meta" style="margin:0;font-size:13.5px;line-height:1.7;">
+          لحماية حسابك وبياناتك، لا تظهر الخدمات والأرصدة والعمليات إلا بعد تسجيل الدخول.
+        </p>
+        <div class="row" style="justify-content:center;margin-top:4px;">
+          <button type="button" class="btn primary" onclick="openAuthModal('login')">تسجيل الدخول</button>
+          <button type="button" class="btn success" onclick="openAuthModal('register')">إنشاء حساب جديد</button>
+        </div>
+      `;
+      container.prepend(gateEl);
+    }
+    if (gateEl) gateEl.style.display = "grid";
+  } else if (gateEl) {
+    gateEl.style.display = "none";
+  }
+}
+
+const _prevLoadState = typeof loadState === "function" ? loadState : null;
+if (_prevLoadState) {
+  loadState = async function (...args) {
+    await _prevLoadState.apply(this, args);
+    syncJeebSessionGate();
+  };
+}
+
+const _prevSwitchTabGate = typeof switchTab === "function" ? switchTab : null;
+if (_prevSwitchTabGate) {
+  switchTab = function (tabName) {
+    const isLoggedIn = Boolean(authToken && currentUser);
+    if (!isLoggedIn && tabName !== "admin") {
+      syncJeebSessionGate();
+      openAuthModal("login");
+      return;
+    }
+    _prevSwitchTabGate.call(this, tabName);
+    syncJeebSessionGate();
+  };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  syncJeebSessionGate();
+  setTimeout(syncJeebSessionGate, 150);
+});
