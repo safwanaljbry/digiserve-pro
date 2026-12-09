@@ -699,3 +699,18 @@ document.addEventListener("DOMContentLoaded", () => {
     "home";
   switchTab(initialPage);
 });
+
+function selectServiceCard(serviceId) {
+  selectedServiceId = serviceId;
+  renderServicesGrid();
+  const inputEl = document.getElementById("targetAccount");
+  const cardEl = document.getElementById("checkoutCard");
+  if (cardEl) cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (inputEl) setTimeout(() => inputEl.focus(), 180);
+}
+
+function quickTopupAndSelect() {
+  switchTab("wallet");
+  const amtEl = document.getElementById("depositAmount");
+  if (amtEl) setTimeout(() => amtEl.focus(), 180);
+}
