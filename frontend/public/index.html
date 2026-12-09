@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DigiServe Wallet - منصة الخدمات الرقمية والتوثيق</title>
+  <title>DigiServe PRO — منصة الخدمات الرقمية والتوثيق</title>
   <link rel="stylesheet" href="/styles/app.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon"></div>
+      <div class="brand-icon">💳</div>
       <div>
-        <div class="brand-name">DigiServe <span class="pro-tag">WALLET</span></div>
-        <div class="brand-sub">محفظة رقمية  توثيق بالبطاقة  تنفيذ فوري</div>
+        <div class="brand-name">DigiServe <span class="pro-tag">PRO</span></div>
+        <div class="brand-sub">منصتك الذكية للخدمات الرقمية • أسرع • أكثر أماناً</div>
       </div>
     </div>
 
@@ -22,7 +22,7 @@
     </div>
 
     <div id="userHeaderActions" class="wallet-box" style="display:none;">
-      <span id="userKycBadge" class="badge kyc-wait">غير موثق</span>
+      <span id="userKycBadge" class="badge kyc-wait">غير موثّق</span>
       <span id="userPlanBadge" class="badge vip">FREE</span>
       <span class="balance">$<strong id="walletBalance">0.00</strong></span>
       <button type="button" class="btn-add" onclick="switchTab('wallet')">+ شحن</button>
@@ -31,7 +31,6 @@
   </header>
 
   <main class="container">
-    <!-- بطاقة هوية المستخدم وحالة التوثيق بالبطاقة على نمط المحافظ الرقمية -->
     <section id="walletIdentityCard" class="card identity-card" style="display:none;">
       <div class="identity-top">
         <div>
@@ -42,14 +41,13 @@
           <div id="identityMeta" class="order-meta">---</div>
           <div id="identityRejectionNote" class="status error" style="display:none;"></div>
         </div>
-        <button type="button" class="btn primary sm" onclick="switchTab('kyc')"> توثيق البطاقة</button>
+        <button type="button" class="btn primary sm" onclick="switchTab('kyc')">🪪 توثيق البطاقة</button>
       </div>
     </section>
 
-    <!-- تبويب 1: المتجر والعمليات بواجهات مصورة لكل عملية -->
     <section id="tab-home" class="tab-panel active">
       <div class="search-box">
-        <input id="searchInput" type="text" placeholder=" ابحث عن شحن ألعاب Binance اشتراك أو بطاقة..." />
+        <input id="searchInput" type="text" placeholder="🔍 ابحث عن شحن ألعاب، Binance، اشتراك، أو بطاقة..." />
       </div>
 
       <div id="categoriesGrid" class="categories-grid"></div>
@@ -68,24 +66,23 @@
           <input id="targetAccount" type="text" placeholder="أدخل المعرف أو البريد الإلكتروني" required />
 
           <div class="info-box">
-            <span> التنفيذ: <strong id="deliveryTimeText">فوري</strong></span>
+            <span>⏱️ التنفيذ: <strong id="deliveryTimeText">فوري</strong></span>
             <div>
               <span id="regularPriceStrike" class="strike-price" style="display:none;"></span>
               <span>المبلغ: <strong id="selectedPrice" class="price-highlight">$0.00</strong></span>
             </div>
           </div>
 
-          <button type="submit" class="btn primary full"> تأكيد وتنفيذ العملية</button>
+          <button type="submit" class="btn primary full">✅ تأكيد وتنفيذ العملية</button>
         </form>
         <p id="statusMessage" class="status"></p>
       </div>
     </section>
 
-    <!-- تبويب 2: توثيق الحساب بالبطاقة -->
     <section id="tab-kyc" class="tab-panel">
       <div class="card">
-        <h2> توثيق الحساب بالبطاقة (ينتظر موافقة المالك)</h2>
-        <p class="order-meta">أدخل بيانات البطاقة وأرفق صورتها بعد الإرسال يصبح حسابك قيد مراجعة المالك لاعتماد التوثيق.</p>
+        <h2>🪪 توثيق الحساب بالبطاقة (ينتظر موافقة المدير)</h2>
+        <p class="order-meta">أدخل الاسم المطابق للبطاقة ورقمها وأرفق صورتها؛ بعد الإرسال يصبح الحساب قيد مراجعة المدير.</p>
 
         <div id="kycStateBox" class="transfer-box" style="margin-top:12px;">
           <span>حالة التوثيق الحالية:</span>
@@ -94,7 +91,7 @@
 
         <form id="kycForm" class="stack">
           <label for="kycFullName">الاسم الكامل المطابق للبطاقة</label>
-          <input id="kycFullName" type="text" placeholder="الاسم الرباعي كما هو في البطاقة" required />
+          <input id="kycFullName" type="text" placeholder="الاسم كما هو في البطاقة" required />
 
           <label for="kycCardNumber">رقم البطاقة الشخصية / الهوية</label>
           <input id="kycCardNumber" type="text" placeholder="مثال: 01012345678" required />
@@ -105,29 +102,27 @@
             <img id="kycPreviewImg" alt="معاينة البطاقة" />
           </div>
 
-          <button type="submit" class="btn success full"> إرسال البطاقة لموافقة المالك</button>
+          <button type="submit" class="btn success full">📤 إرسال البطاقة لموافقة المدير</button>
         </form>
         <p id="kycMessage" class="status"></p>
       </div>
     </section>
 
-    <!-- تبويب 3: باقات الاشتراك -->
     <section id="tab-plans" class="tab-panel">
       <div class="card">
-        <h2> باقات الاشتراك والخصومات</h2>
+        <h2>👑 باقات الاشتراك والخصومات</h2>
         <div id="plansGrid" class="plans-grid" style="margin-top:14px;"></div>
         <p id="planMessage" class="status"></p>
       </div>
     </section>
 
-    <!-- تبويب 4: المحفظة والعمليات -->
     <section id="tab-wallet" class="tab-panel">
       <div class="card">
-        <h2> شحن المحفظة</h2>
+        <h2>💳 شحن المحفظة</h2>
         <div class="payment-methods">
-          <button type="button" class="method-btn active" data-method="محفظة محلية" onclick="selectPaymentMethod(this, '770000000', 'مؤسسة الخدمات الرقمية')"> محفظة محلية</button>
-          <button type="button" class="method-btn" data-method="Binance Pay / USDT" onclick="selectPaymentMethod(this, 'USDT-TRC20-ADDRESS', 'DigiServe Wallet')"> Binance Pay / USDT</button>
-          <button type="button" class="method-btn" data-method="حوالة مالية" onclick="selectPaymentMethod(this, 'REF-770000000', 'مؤسسة الخدمات الرقمية')"> حوالة مالية</button>
+          <button type="button" class="method-btn active" data-method="محفظة محلية" onclick="selectPaymentMethod(this, '770000000', 'مؤسسة الخدمات الرقمية')">📱 محفظة محلية</button>
+          <button type="button" class="method-btn" data-method="Binance Pay / USDT" onclick="selectPaymentMethod(this, 'USDT-TRC20-ADDRESS', 'DigiServe PRO')">🪙 Binance Pay / USDT</button>
+          <button type="button" class="method-btn" data-method="حوالة مالية" onclick="selectPaymentMethod(this, 'REF-770000000', 'مؤسسة الخدمات الرقمية')">🏦 حوالة مالية</button>
         </div>
 
         <div class="transfer-box">
@@ -135,7 +130,7 @@
             <span>رقم الحساب:</span>
             <div>
               <strong id="accountNumberText">770000000</strong>
-              <button type="button" class="btn ghost sm" onclick="copyAccountNumber()"> نسخ</button>
+              <button type="button" class="btn ghost sm" onclick="copyAccountNumber()">📋 نسخ</button>
             </div>
           </div>
           <div class="transfer-row">
@@ -145,7 +140,7 @@
         </div>
 
         <form id="depositForm" class="stack">
-          <label for="depositAmount">المبلغ المحول ($)</label>
+          <label for="depositAmount">المبلغ المحوّل ($)</label>
           <input id="depositAmount" type="number" step="0.01" min="1" placeholder="20.00" required />
 
           <label for="depositRef">رقم المرجع</label>
@@ -157,24 +152,117 @@
             <img id="receiptPreviewImg" alt="معاينة الإيصال" />
           </div>
 
-          <button type="submit" class="btn success full"> إرسال طلب الشحن</button>
+          <button type="submit" class="btn success full">🚀 إرسال طلب الشحن</button>
         </form>
         <p id="walletMessage" class="status"></p>
       </div>
 
       <div class="card">
-        <h2> سجل العمليات والطلبات</h2>
+        <h2>📦 سجل العمليات والطلبات</h2>
         <div id="ordersList" class="orders-list" style="margin-bottom:14px;"></div>
         <h3>طلبات الإيداع</h3>
         <div id="userDepositsList" class="orders-list"></div>
       </div>
     </section>
 
-    <!-- تبويب 5: الإدارة والصلاحيات -->
+    <!-- صفحة وصف المالك -->
+    <section id="tab-owner" class="tab-panel">
+      <div class="card">
+        <div class="op-banner scene-binance" style="margin-bottom:16px;">
+          <div>
+            <div class="scene-label">👑 قيادة وإدارة المنصة</div>
+            <h2 style="margin:4px 0 0;">عن مالك منصة DigiServe PRO</h2>
+          </div>
+          <span class="pill ok">إدارة معتمدة</span>
+        </div>
+
+        <p style="line-height:1.8;margin:0 0 14px;">
+          يتولى مالك المنصة الإشراف الكامل على العمليات المالية، ومراجعة طلبات توثيق الهوية والبطاقات، وضبط سياسات التسعير والباقات والربحية، وتقديم خدمات رقمية موثوقة وسريعة للمستخدمين والوكلاء.
+        </p>
+
+        <div class="stats-grid" style="margin-bottom:16px;">
+          <div class="stat-card">
+            <span>الدور التشغيلي</span>
+            <strong style="font-size:16px;color:#fbbf24;">مالك / مدير عام</strong>
+          </div>
+          <div class="stat-card">
+            <span>الرقابة المالية</span>
+            <strong style="font-size:16px;color:#34d399;">اعتماد الإيداعات والأرصدة</strong>
+          </div>
+          <div class="stat-card">
+            <span>التحقق والامتثال</span>
+            <strong style="font-size:16px;color:#38bdf8;">مراجعة بطاقات KYC</strong>
+          </div>
+        </div>
+
+        <div class="transfer-box">
+          <div class="transfer-row">
+            <span>الجهة المالكة:</span>
+            <strong>إدارة منصة DigiServe PRO</strong>
+          </div>
+          <div class="transfer-row">
+            <span>نطاق الصلاحيات:</span>
+            <strong>إدارة الحسابات، الباقات، الأسعار، وتوثيق البطاقات</strong>
+          </div>
+          <div class="transfer-row">
+            <span>التواصل والدعم:</span>
+            <strong>عبر لوحة الإدارة وقسم المحفظة</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- صفحة وصف المطور -->
+    <section id="tab-developer" class="tab-panel">
+      <div class="card">
+        <div class="op-banner scene-ai" style="margin-bottom:16px;">
+          <div>
+            <div class="scene-label">💻 الهندسة والبرمجة</div>
+            <h2 style="margin:4px 0 0;">عن مطور منصة DigiServe PRO</h2>
+          </div>
+          <span class="pill ok">بنية متكاملة</span>
+        </div>
+
+        <p style="line-height:1.8;margin:0 0 14px;">
+          تم بناء وتطوير منصة <strong>DigiServe PRO</strong> بهندسة برمجية متكاملة تشمل الخادم الخلفي، ونظام المحفظة الرقمية، ودورة توثيق البطاقات، ولوحة الصلاحيات والأدوار (مدير، مشرف، مستخدم)، وواجهات تفاعلية مخصصة لكل نوع عملية.
+        </p>
+
+        <div class="stats-grid" style="margin-bottom:16px;">
+          <div class="stat-card">
+            <span>الواجهة الخلفية</span>
+            <strong style="font-size:16px;color:#818cf8;">Node.js REST API</strong>
+          </div>
+          <div class="stat-card">
+            <span>الواجهة الأمامية</span>
+            <strong style="font-size:16px;color:#38bdf8;">HTML5 / CSS3 / JS (RTL)</strong>
+          </div>
+          <div class="stat-card">
+            <span>الأمان والصلاحيات</span>
+            <strong style="font-size:16px;color:#34d399;">RBAC + KYC + Sessions</strong>
+          </div>
+        </div>
+
+        <div class="transfer-box">
+          <div class="transfer-row">
+            <span>المطور:</span>
+            <strong>فريق تطوير DigiServe PRO</strong>
+          </div>
+          <div class="transfer-row">
+            <span>المزايا المنفذة:</span>
+            <strong>محفظة فورية، باقات اشتراك، رفع الإيصالات والبطاقات، وصلاحيات متعددة</strong>
+          </div>
+          <div class="transfer-row">
+            <span>النشر والتحديث:</span>
+            <strong>مربوط بمستودع GitHub وخدمة Render للنشر المستمر</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-admin" class="tab-panel">
       <div id="adminLockBox" class="card">
-        <h2> دخول الإدارة والصلاحيات</h2>
-        <p class="order-meta">أدخل رمز المالك (الافتراضي: 1234) أو رمز المشرف (الافتراضي: 5678).</p>
+        <h2>🔐 دخول الإدارة والصلاحيات</h2>
+        <p class="order-meta">أدخل رمز المدير (الافتراضي: 1234) أو رمز المشرف (الافتراضي: 5678).</p>
         <form id="adminLoginForm" class="row" style="margin-top:12px;">
           <input id="adminPinInput" type="password" placeholder="رمز الإدارة" required />
           <button type="submit" class="btn primary">دخول</button>
@@ -185,31 +273,36 @@
       <div id="adminContentBox" style="display:none;" class="stack">
         <div class="card role-banner">
           <div>
-            <strong>الدور الحالي: <span id="activeRoleLabel">---</span></strong>
+            <strong>الدور والصلاحية: <span id="activeRoleLabel">---</span></strong>
             <div id="rolePermissionsDesc" class="order-meta">---</div>
           </div>
-          <button type="button" class="btn ghost sm" onclick="logoutStaff()">تبديل الرمز</button>
+          <button type="button" class="btn ghost sm" onclick="logoutStaff()">خروج من الإدارة</button>
         </div>
 
         <div class="stats-grid">
           <div class="stat-card"><span>الأرباح</span><strong id="totalProfitStat">$0.00</strong></div>
           <div class="stat-card"><span>المستخدمون</span><strong id="totalUsersStat" style="color:#818cf8;">0</strong></div>
-          <div class="stat-card"><span>توثيق بانتظار المالك</span><strong id="pendingKycStat" style="color:#fbbf24;">0</strong></div>
+          <div class="stat-card"><span>توثيق بانتظار المدير</span><strong id="pendingKycStat" style="color:#fbbf24;">0</strong></div>
         </div>
 
         <div class="card">
-          <h2> طلبات توثيق البطاقات (موافقة المالك)</h2>
+          <h2>🪪 طلبات توثيق البطاقات</h2>
           <div id="adminKycList" class="orders-list"></div>
         </div>
 
         <div class="card">
-          <h2> طلبات الإيداع</h2>
+          <h2>📥 طلبات الإيداع</h2>
           <div id="adminDepositsList" class="orders-list"></div>
         </div>
 
         <div id="ownerOnlySection" class="stack">
           <div class="card">
-            <h2> إضافة خدمة جديدة</h2>
+            <h2>👥 إدارة المستخدمين والأرصدة والصلاحيات</h2>
+            <div id="adminUsersList" class="orders-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>➕ إضافة خدمة جديدة</h2>
             <form id="addServiceForm" class="stack">
               <input id="newSrvTitle" type="text" placeholder="اسم الخدمة" required />
               <div class="row">
@@ -231,7 +324,12 @@
           </div>
 
           <div class="card">
-            <h2> هامش الربح العام</h2>
+            <h2>🛠️ إدارة الخدمات الحالية (تعديل السعر / حذف)</h2>
+            <div id="adminServicesList" class="orders-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>⚙️ هامش الربح العام</h2>
             <form id="settingsForm" class="row">
               <input id="marginInput" type="number" step="1" min="0" max="500" required />
               <button type="submit" class="btn primary">حفظ النسبة (%)</button>
@@ -243,7 +341,6 @@
     </section>
   </main>
 
-  <!-- نافذة الدخول والتسجيل -->
   <div id="authModal" class="modal-backdrop" style="display:none;">
     <div class="modal-card" style="text-align:right;">
       <div class="auth-tabs">
@@ -274,25 +371,25 @@
     </div>
   </div>
 
-  <!-- نافذة الإيصال الرقمي المصور -->
   <div id="receiptModal" class="modal-backdrop" style="display:none;">
     <div class="modal-card">
-      <div class="receipt-check"></div>
+      <div class="receipt-check">✅</div>
       <h3>تم تنفيذ العملية بنجاح</h3>
       <div id="receiptDetails" class="receipt-details"></div>
       <div class="row" style="margin-top:16px;">
-        <button type="button" class="btn ghost full" onclick="copyOrderId()"> نسخ رقم العملية</button>
+        <button type="button" class="btn ghost full" onclick="copyOrderId()">📋 نسخ رقم العملية</button>
         <button type="button" class="btn primary full" onclick="closeReceiptModal()">إغلاق</button>
       </div>
     </div>
   </div>
 
   <nav class="bottom-nav">
-    <button type="button" class="nav-btn active" data-tab="home" onclick="switchTab('home')"> المتجر</button>
-    <button type="button" class="nav-btn" data-tab="kyc" onclick="switchTab('kyc')"> التوثيق</button>
-    <button type="button" class="nav-btn" data-tab="plans" onclick="switchTab('plans')"> الباقات</button>
-    <button type="button" class="nav-btn" data-tab="wallet" onclick="switchTab('wallet')"> المحفظة</button>
-    <button type="button" class="nav-btn" data-tab="admin" onclick="switchTab('admin')"> الإدارة</button>
+    <button type="button" class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 المتجر</button>
+    <button type="button" class="nav-btn" data-tab="kyc" onclick="switchTab('kyc')">🪪 التوثيق</button>
+    <button type="button" class="nav-btn" data-tab="wallet" onclick="switchTab('wallet')">💳 المحفظة</button>
+    <button type="button" class="nav-btn" data-tab="owner" onclick="switchTab('owner')">👑 المالك</button>
+    <button type="button" class="nav-btn" data-tab="developer" onclick="switchTab('developer')">💻 المطور</button>
+    <button type="button" class="nav-btn" data-tab="admin" onclick="switchTab('admin')">⚙️ الإدارة</button>
   </nav>
 
   <script src="/scripts/app.js"></script>
