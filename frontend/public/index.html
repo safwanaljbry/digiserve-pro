@@ -3,84 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DigiServe Pro — الجيل الجديد للخدمات الرقمية والاشتراكات</title>
+  <title>DigiServe Wallet — منصة الخدمات الرقمية والتوثيق</title>
   <link rel="stylesheet" href="/styles/app.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon">⚡</div>
+      <div class="brand-icon">💳</div>
       <div>
-        <div class="brand-name">DigiServe <span class="pro-tag">PRO</span></div>
-        <div class="brand-sub">شحن فوري • اشتراكات • أسعار جملة</div>
+        <div class="brand-name">DigiServe <span class="pro-tag">WALLET</span></div>
+        <div class="brand-sub">محفظة رقمية • توثيق بالبطاقة • تنفيذ فوري</div>
       </div>
     </div>
 
     <div id="guestHeaderActions" class="wallet-box">
-      <button type="button" class="btn ghost sm" onclick="openAuthModal('login')">تسجيل الدخول</button>
+      <button type="button" class="btn ghost sm" onclick="openAuthModal('login')">دخول</button>
       <button type="button" class="btn primary sm" onclick="openAuthModal('register')">حساب جديد</button>
     </div>
 
     <div id="userHeaderActions" class="wallet-box" style="display:none;">
-      <span id="userPlanBadge" class="badge vip">Starter</span>
+      <span id="userKycBadge" class="badge kyc-wait">غير موثّق</span>
+      <span id="userPlanBadge" class="badge vip">FREE</span>
       <span class="balance">$<strong id="walletBalance">0.00</strong></span>
       <button type="button" class="btn-add" onclick="switchTab('wallet')">+ شحن</button>
       <button type="button" class="btn ghost sm" onclick="logoutUser()">خروج</button>
     </div>
   </header>
 
-  <!-- شريط تنبيه التحقق من الحساب يظهر إذا كان الحساب غير موثق -->
-  <div id="verifyBanner" class="verify-banner" style="display:none;">
-    <div>
-      <strong>⚠️ حسابك بانتظار التفعيل:</strong> أدخل رمز التحقق المكون من 6 أرقام لتفعيل الشراء والباقات.
-      <span id="demoOtpHint" class="otp-hint"></span>
-    </div>
-    <form id="otpQuickForm" class="row">
-      <input id="otpInput" type="text" maxlength="6" placeholder="رمز OTP" style="width:110px;" required />
-      <button type="submit" class="btn success sm">تفعيل</button>
-      <button type="button" class="btn ghost sm" onclick="resendOtp()">إعادة إرسال</button>
-    </form>
-  </div>
-
   <main class="container">
-    <!-- تبويب 1: المتجر والطلب الفوري -->
-    <section id="tab-home" class="tab-panel active">
-      <div class="hero-banner">
-        <div class="hero-content">
-          <span class="hero-tag">⚡ أسرع من المنصات التقليدية • بدون عمولات مخفية</span>
-          <h1>اشحن ألعابك وفعّل اشتراكاتك الرقمية بأسعار الجملة</h1>
-          <p>نظام آلي بالكامل، خصومات تصل إلى 15% مع باقات التوفير، وإيصالات رقمية فورية لكل عملية.</p>
-          <div class="hero-actions">
-            <button type="button" class="btn primary" onclick="switchTab('plans')">👑 باقات الخصم والعضوية</button>
-            <button type="button" class="btn ghost" onclick="switchTab('wallet')">💳 شحن الرصيد</button>
+    <!-- بطاقة هوية المستخدم وحالة التوثيق بالبطاقة على نمط المحافظ الرقمية -->
+    <section id="walletIdentityCard" class="card identity-card" style="display:none;">
+      <div class="identity-top">
+        <div>
+          <div class="identity-name-row">
+            <strong id="identityName">---</strong>
+            <span id="identityStatusPill" class="pill wait">بانتظار التوثيق</span>
           </div>
+          <div id="identityMeta" class="order-meta">---</div>
+          <div id="identityRejectionNote" class="status error" style="display:none;"></div>
         </div>
-        <div class="hero-metrics">
-          <div class="metric-pill"><span>⏱️ متوسط التسليم</span><strong>15 ثانية</strong></div>
-          <div class="metric-pill"><span>🛡️ حماية وتوثيق</span><strong>OTP + SSL</strong></div>
-          <div class="metric-pill"><span>💎 خصم VIP</span><strong>حتى 15%</strong></div>
-        </div>
+        <button type="button" class="btn primary sm" onclick="switchTab('kyc')">🪪 توثيق البطاقة</button>
       </div>
+    </section>
 
+    <!-- تبويب 1: المتجر والعمليات بواجهات مصورة لكل عملية -->
+    <section id="tab-home" class="tab-panel active">
       <div class="search-box">
-        <input id="searchInput" type="text" placeholder="🔍 ابحث عن لعبة، اشتراك AI، بطاقة PlayStation، أو خدمة..." />
+        <input id="searchInput" type="text" placeholder="🔍 ابحث عن شحن ألعاب، Binance، اشتراك، أو بطاقة..." />
       </div>
 
       <div id="categoriesGrid" class="categories-grid"></div>
 
       <div>
-        <h3 class="section-title">الخدمات والباقات المتاحة (اضغط على البطاقة للاختيار)</h3>
+        <h3 class="section-title">العمليات والخدمات المتاحة</h3>
         <div id="servicesVisualGrid" class="services-grid"></div>
       </div>
 
       <div id="checkoutCard" class="card checkout-card">
-        <div class="checkout-header">
-          <div id="selectedServiceThumb" class="service-thumb"></div>
-          <div>
-            <h2 id="selectedServiceTitle">اختر خدمة من الأعلى</h2>
-            <div id="selectedServiceCategory" class="order-meta">تنفيذ فوري ومضمون</div>
-          </div>
-        </div>
+        <div id="operationBanner" class="op-banner scene-card"></div>
 
         <form id="orderForm" class="stack">
           <input type="hidden" id="serviceIdInput" />
@@ -88,38 +68,59 @@
           <input id="targetAccount" type="text" placeholder="أدخل المعرف أو البريد الإلكتروني" required />
 
           <div class="info-box">
-            <span>⏱️ التسليم: <strong id="deliveryTimeText">فوري</strong></span>
+            <span>⏱️ التنفيذ: <strong id="deliveryTimeText">فوري</strong></span>
             <div>
               <span id="regularPriceStrike" class="strike-price" style="display:none;"></span>
-              <span>السعر النهائي: <strong id="selectedPrice" class="price-highlight">$0.00</strong></span>
+              <span>المبلغ: <strong id="selectedPrice" class="price-highlight">$0.00</strong></span>
             </div>
           </div>
 
-          <button type="submit" class="btn primary full">✅ تأكيد وشراء الآن</button>
+          <button type="submit" class="btn primary full">✅ تأكيد وتنفيذ العملية</button>
         </form>
         <p id="statusMessage" class="status"></p>
       </div>
     </section>
 
-    <!-- تبويب 2: باقات الاشتراك والخصومات -->
+    <!-- تبويب 2: توثيق الحساب بالبطاقة -->
+    <section id="tab-kyc" class="tab-panel">
+      <div class="card">
+        <h2>🪪 توثيق الحساب بالبطاقة (ينتظر موافقة المالك)</h2>
+        <p class="order-meta">أدخل بيانات البطاقة وأرفق صورتها؛ بعد الإرسال يصبح حسابك قيد مراجعة المالك لاعتماد التوثيق.</p>
+
+        <div id="kycStateBox" class="transfer-box" style="margin-top:12px;">
+          <span>حالة التوثيق الحالية:</span>
+          <strong id="kycCurrentStatusText">لم يتم رفع البطاقة بعد</strong>
+        </div>
+
+        <form id="kycForm" class="stack">
+          <label for="kycFullName">الاسم الكامل المطابق للبطاقة</label>
+          <input id="kycFullName" type="text" placeholder="الاسم الرباعي كما هو في البطاقة" required />
+
+          <label for="kycCardNumber">رقم البطاقة الشخصية / الهوية</label>
+          <input id="kycCardNumber" type="text" placeholder="مثال: 01012345678" required />
+
+          <label for="kycCardFile">صورة البطاقة</label>
+          <input id="kycCardFile" type="file" accept="image/*" required />
+          <div id="kycPreviewBox" class="receipt-preview" style="display:none;">
+            <img id="kycPreviewImg" alt="معاينة البطاقة" />
+          </div>
+
+          <button type="submit" class="btn success full">📤 إرسال البطاقة لموافقة المالك</button>
+        </form>
+        <p id="kycMessage" class="status"></p>
+      </div>
+    </section>
+
+    <!-- تبويب 3: باقات الاشتراك -->
     <section id="tab-plans" class="tab-panel">
       <div class="card">
-        <h2>👑 باقات الاشتراك والعضوية المميزة</h2>
-        <p class="order-meta">اختر الباقة المناسبة لك للحصول على خصومات فورية وتلقائية على جميع خدمات الموقع.</p>
-        <div id="plansGrid" class="plans-grid" style="margin-top:16px;"></div>
+        <h2>👑 باقات الاشتراك والخصومات</h2>
+        <div id="plansGrid" class="plans-grid" style="margin-top:14px;"></div>
         <p id="planMessage" class="status"></p>
       </div>
     </section>
 
-    <!-- تبويب 3: سجل الطلبات -->
-    <section id="tab-orders" class="tab-panel">
-      <div class="card">
-        <h2>📦 سجل طلباتك وعملياتك</h2>
-        <div id="ordersList" class="orders-list"></div>
-      </div>
-    </section>
-
-    <!-- تبويب 4: المحفظة وشحن الرصيد -->
+    <!-- تبويب 4: المحفظة والعمليات -->
     <section id="tab-wallet" class="tab-panel">
       <div class="card">
         <h2>💳 شحن المحفظة</h2>
@@ -131,14 +132,14 @@
 
         <div class="transfer-box">
           <div class="transfer-row">
-            <span>رقم الحساب / المحفظة:</span>
+            <span>رقم الحساب:</span>
             <div>
               <strong id="accountNumberText">770000000</strong>
               <button type="button" class="btn ghost sm" onclick="copyAccountNumber()">📋 نسخ</button>
             </div>
           </div>
           <div class="transfer-row">
-            <span>اسم المستلم:</span>
+            <span>المستلم:</span>
             <strong id="receiverNameText">مؤسسة الخدمات الرقمية</strong>
           </div>
         </div>
@@ -147,10 +148,10 @@
           <label for="depositAmount">المبلغ المحوّل ($)</label>
           <input id="depositAmount" type="number" step="0.01" min="1" placeholder="20.00" required />
 
-          <label for="depositRef">رقم العملية / المرجع</label>
+          <label for="depositRef">رقم المرجع</label>
           <input id="depositRef" type="text" placeholder="مثال: TRX-984512" required />
 
-          <label for="receiptFile">صورة إيصال التحويل</label>
+          <label for="receiptFile">صورة الإيصال</label>
           <input id="receiptFile" type="file" accept="image/*" />
           <div id="receiptPreviewBox" class="receipt-preview" style="display:none;">
             <img id="receiptPreviewImg" alt="معاينة الإيصال" />
@@ -162,102 +163,110 @@
       </div>
 
       <div class="card">
-        <h2>سجل طلبات الإيداع الخاصة بك</h2>
+        <h2>📦 سجل العمليات والطلبات</h2>
+        <div id="ordersList" class="orders-list" style="margin-bottom:14px;"></div>
+        <h3>طلبات الإيداع</h3>
         <div id="userDepositsList" class="orders-list"></div>
       </div>
     </section>
 
-    <!-- تبويب 5: لوحة الإدارة المحمية -->
+    <!-- تبويب 5: الإدارة والصلاحيات -->
     <section id="tab-admin" class="tab-panel">
       <div id="adminLockBox" class="card">
-        <h2>🔐 لوحة الإدارة والتحكم</h2>
-        <p class="order-meta">أدخل رمز الإدارة لمراجعة الإيداعات، إدارة المستخدمين، وتعديل الأرباح (الرمز الافتراضي: 1234).</p>
+        <h2>🔐 دخول الإدارة والصلاحيات</h2>
+        <p class="order-meta">أدخل رمز المالك (الافتراضي: 1234) أو رمز المشرف (الافتراضي: 5678).</p>
         <form id="adminLoginForm" class="row" style="margin-top:12px;">
-          <input id="adminPinInput" type="password" placeholder="رمز الإدارة (PIN)" required />
+          <input id="adminPinInput" type="password" placeholder="رمز الإدارة" required />
           <button type="submit" class="btn primary">دخول</button>
         </form>
         <p id="adminAuthError" class="status error"></p>
       </div>
 
       <div id="adminContentBox" style="display:none;" class="stack">
+        <div class="card role-banner">
+          <div>
+            <strong>الدور الحالي: <span id="activeRoleLabel">---</span></strong>
+            <div id="rolePermissionsDesc" class="order-meta">---</div>
+          </div>
+          <button type="button" class="btn ghost sm" onclick="logoutStaff()">تبديل الرمز</button>
+        </div>
+
         <div class="stats-grid">
-          <div class="stat-card">
-            <span>صافي الأرباح المحققة</span>
-            <strong id="totalProfitStat">$0.00</strong>
-          </div>
-          <div class="stat-card">
-            <span>إجمالي المستخدمين</span>
-            <strong id="totalUsersStat" style="color:#818cf8;">0</strong>
-          </div>
-          <div class="stat-card">
-            <span>إيداعات بانتظار القبول</span>
-            <strong id="pendingDepositsStat" style="color:#f59e0b;">0</strong>
-          </div>
+          <div class="stat-card"><span>الأرباح</span><strong id="totalProfitStat">$0.00</strong></div>
+          <div class="stat-card"><span>المستخدمون</span><strong id="totalUsersStat" style="color:#818cf8;">0</strong></div>
+          <div class="stat-card"><span>توثيق بانتظار المالك</span><strong id="pendingKycStat" style="color:#fbbf24;">0</strong></div>
         </div>
 
         <div class="card">
-          <h2>📥 مراجعة طلبات الإيداع</h2>
+          <h2>🪪 طلبات توثيق البطاقات (موافقة المالك)</h2>
+          <div id="adminKycList" class="orders-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>📥 طلبات الإيداع</h2>
           <div id="adminDepositsList" class="orders-list"></div>
         </div>
 
-        <div class="card">
-          <h2>➕ إضافة خدمة جديدة</h2>
-          <form id="addServiceForm" class="stack">
-            <input id="newSrvTitle" type="text" placeholder="اسم الخدمة (مثال: Netflix 4K شهر)" required />
-            <div class="row">
-              <input id="newSrvCategory" type="text" placeholder="القسم (مثال: اشتراكات رقمية)" required />
-              <input id="newSrvCost" type="number" step="0.01" min="0.1" placeholder="سعر المزود ($)" required />
-            </div>
-            <div class="row">
-              <input id="newSrvInputLabel" type="text" placeholder="المطلوب من العميل (مثال: البريد الإلكتروني)" required />
-              <select id="newSrvIconType">
-                <option value="game">أيقونة ألعاب</option>
-                <option value="ai">أيقونة ذكاء اصطناعي</option>
-                <option value="design">أيقونة تصميم</option>
-                <option value="card">أيقونة بطاقة رقمية</option>
-                <option value="social">أيقونة سوشيال ميديا</option>
-              </select>
-            </div>
-            <button type="submit" class="btn success">إضافة الخدمة</button>
-          </form>
-        </div>
+        <div id="ownerOnlySection" class="stack">
+          <div class="card">
+            <h2>➕ إضافة خدمة جديدة</h2>
+            <form id="addServiceForm" class="stack">
+              <input id="newSrvTitle" type="text" placeholder="اسم الخدمة" required />
+              <div class="row">
+                <input id="newSrvCategory" type="text" placeholder="القسم" required />
+                <input id="newSrvCost" type="number" step="0.01" min="0.1" placeholder="سعر المزود ($)" required />
+              </div>
+              <div class="row">
+                <input id="newSrvInputLabel" type="text" placeholder="المطلوب من العميل" required />
+                <select id="newSrvSceneType">
+                  <option value="gaming">واجهة ألعاب</option>
+                  <option value="binance">واجهة Binance / USDT</option>
+                  <option value="ai">واجهة اشتراكات AI</option>
+                  <option value="design">واجهة تصميم</option>
+                  <option value="card">واجهة بطاقة رقمية</option>
+                </select>
+              </div>
+              <button type="submit" class="btn success">إضافة الخدمة</button>
+            </form>
+          </div>
 
-        <div class="card">
-          <h2>⚙️ هامش الربح العام</h2>
-          <form id="settingsForm" class="row">
-            <input id="marginInput" type="number" step="1" min="0" max="500" required />
-            <button type="submit" class="btn primary">حفظ النسبة (%)</button>
-          </form>
-          <p id="adminMessage" class="status"></p>
+          <div class="card">
+            <h2>⚙️ هامش الربح العام</h2>
+            <form id="settingsForm" class="row">
+              <input id="marginInput" type="number" step="1" min="0" max="500" required />
+              <button type="submit" class="btn primary">حفظ النسبة (%)</button>
+            </form>
+            <p id="adminMessage" class="status"></p>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- نافذة تسجيل الدخول وإنشاء الحساب -->
+  <!-- نافذة الدخول والتسجيل -->
   <div id="authModal" class="modal-backdrop" style="display:none;">
     <div class="modal-card" style="text-align:right;">
       <div class="auth-tabs">
-        <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="switchAuthMode('login')">تسجيل الدخول</button>
-        <button type="button" id="tabRegisterBtn" class="auth-tab" onclick="switchAuthMode('register')">إنشاء حساب جديد</button>
+        <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="switchAuthMode('login')">دخول</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab" onclick="switchAuthMode('register')">حساب جديد</button>
       </div>
 
       <form id="loginForm" class="stack">
-        <label>البريد الإلكتروني أو رقم الهاتف</label>
-        <input id="loginContact" type="text" placeholder="name@example.com أو 770000000" required />
+        <label>البريد أو رقم الهاتف</label>
+        <input id="loginContact" type="text" required />
         <label>كلمة المرور</label>
-        <input id="loginPassword" type="password" placeholder="••••••••" required />
-        <button type="submit" class="btn primary full">دخول لحسابي</button>
+        <input id="loginPassword" type="password" required />
+        <button type="submit" class="btn primary full">دخول</button>
       </form>
 
       <form id="registerForm" class="stack" style="display:none;">
         <label>الاسم الكامل</label>
-        <input id="regFullName" type="text" placeholder="مثال: م / صفوان الحاج" required />
-        <label>البريد الإلكتروني أو رقم الهاتف</label>
-        <input id="regContact" type="text" placeholder="name@example.com أو 770000000" required />
+        <input id="regFullName" type="text" required />
+        <label>البريد أو رقم الهاتف</label>
+        <input id="regContact" type="text" required />
         <label>كلمة المرور (6 أحرف فأكثر)</label>
-        <input id="regPassword" type="password" minlength="6" placeholder="••••••••" required />
-        <button type="submit" class="btn success full">إنشاء حساب وإرسال رمز التحقق</button>
+        <input id="regPassword" type="password" minlength="6" required />
+        <button type="submit" class="btn success full">إنشاء الحساب</button>
       </form>
 
       <p id="authErrorMsg" class="status error"></p>
@@ -270,7 +279,6 @@
     <div class="modal-card">
       <div class="receipt-check">✅</div>
       <h3>تم تنفيذ العملية بنجاح</h3>
-      <p class="order-meta">إيصال العملية الرقمي</p>
       <div id="receiptDetails" class="receipt-details"></div>
       <div class="row" style="margin-top:16px;">
         <button type="button" class="btn ghost full" onclick="copyOrderId()">📋 نسخ رقم العملية</button>
@@ -281,8 +289,8 @@
 
   <nav class="bottom-nav">
     <button type="button" class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 المتجر</button>
+    <button type="button" class="nav-btn" data-tab="kyc" onclick="switchTab('kyc')">🪪 التوثيق</button>
     <button type="button" class="nav-btn" data-tab="plans" onclick="switchTab('plans')">👑 الباقات</button>
-    <button type="button" class="nav-btn" data-tab="orders" onclick="switchTab('orders')">📦 طلباتي</button>
     <button type="button" class="nav-btn" data-tab="wallet" onclick="switchTab('wallet')">💳 المحفظة</button>
     <button type="button" class="nav-btn" data-tab="admin" onclick="switchTab('admin')">⚙️ الإدارة</button>
   </nav>

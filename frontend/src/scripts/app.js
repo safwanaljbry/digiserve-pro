@@ -1,20 +1,42 @@
 let currentUser = null;
+let currentUserKyc = null;
 let currentServices = [];
 let currentPlans = [];
 let selectedCategory = "الكل";
 let selectedServiceId = "";
 let selectedPaymentMethod = "محفظة محلية";
 let receiptImageBase64 = "";
+let cardImageBase64 = "";
 let lastOrderId = "";
 let authToken = localStorage.getItem("digiserve_token") || "";
 let adminPin = sessionStorage.getItem("digiserve_admin_pin") || "";
 
-const ICONS_SVG = {
-  game: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>`,
-  ai: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/></svg>`,
-  design: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>`,
-  card: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>`,
-  social: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`
+const SCENE_META = {
+  gaming: {
+    label: "🎮 واجهة شحن الألعاب الفوري",
+    cssClass: "scene-gaming",
+    badge: "GAME ZONE"
+  },
+  binance: {
+    label: "🟡 واجهة Binance و USDT الرقمية",
+    cssClass: "scene-binance",
+    badge: "BINANCE PAY"
+  },
+  ai: {
+    label: "🤖 واجهة اشتراكات الذكاء الاصطناعي",
+    cssClass: "scene-ai",
+    badge: "AI PRO"
+  },
+  design: {
+    label: "🎨 واجهة التصميم والأدوات الرقمية",
+    cssClass: "scene-design",
+    badge: "CREATIVE"
+  },
+  card: {
+    label: "🎟️ واجهة البطاقات الرقمية والأكواد",
+    cssClass: "scene-card",
+    badge: "GIFT CARD"
+  }
 };
 
 function apiHeaders(extra = {}) {
@@ -24,9 +46,8 @@ function apiHeaders(extra = {}) {
   return headers;
 }
 
-function getServiceThumbHtml(iconType, accent = "#6366f1") {
-  const svg = ICONS_SVG[iconType] || ICONS_SVG.card;
-  return `<div class="service-thumb" style="background:${accent}22;border:1px solid ${accent}55;">${svg}</div>`;
+function getScene(type) {
+  return SCENE_META[type] || SCENE_META.card;
 }
 
 function switchTab(tabName) {
@@ -58,16 +79,14 @@ async function logoutUser() {
   await fetch("/api/auth/logout", { method: "POST", headers: apiHeaders() });
   authToken = "";
   localStorage.removeItem("digiserve_token");
-  document.getElementById("verifyBanner").style.display = "none";
   await loadState();
 }
 
-async function resendOtp() {
-  const res = await fetch("/api/auth/resend-otp", { method: "POST", headers: apiHeaders() });
-  const data = await res.json();
-  if (res.ok && data.demoOtp) {
-    document.getElementById("demoOtpHint").textContent = `(رمزك التجريبي: ${data.demoOtp})`;
-  }
+function logoutStaff() {
+  adminPin = "";
+  sessionStorage.removeItem("digiserve_admin_pin");
+  document.getElementById("adminContentBox").style.display = "none";
+  document.getElementById("adminLockBox").style.display = "block";
 }
 
 function selectPaymentMethod(btn, accountNo, receiverName) {
@@ -113,7 +132,7 @@ function renderServicesGrid() {
   const grid = document.getElementById("servicesVisualGrid");
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="order-meta">لا توجد خدمات مطابقة لبحثك.</div>`;
+    grid.innerHTML = `<div class="order-meta">لا توجد خدمات مطابقة.</div>`;
     return;
   }
 
@@ -121,22 +140,28 @@ function renderServicesGrid() {
     selectedServiceId = filtered[0].id;
   }
 
-  grid.innerHTML = filtered.map(srv => `
-    <div class="service-card ${srv.id === selectedServiceId ? "selected" : ""}" onclick="selectServiceCard('${srv.id}')">
-      <div class="service-card-top">
-        ${getServiceThumbHtml(srv.iconType, srv.accent)}
-        <span class="service-badge">${srv.badge || srv.category}</span>
-      </div>
-      <div class="service-title">${srv.title}</div>
-      <div class="service-footer">
-        <span class="order-meta">⏱️ ${srv.deliveryTime || "فوري"}</span>
-        <div>
-          ${srv.salePrice < srv.regularPrice ? `<span class="strike-price">$${Number(srv.regularPrice).toFixed(2)}</span>` : ""}
-          <span class="service-price">$${Number(srv.salePrice).toFixed(2)}</span>
+  grid.innerHTML = filtered.map(srv => {
+    const sc = getScene(srv.sceneType);
+    return `
+      <div class="service-card ${srv.id === selectedServiceId ? "selected" : ""}" onclick="selectServiceCard('${srv.id}')">
+        <div class="scene-preview ${sc.cssClass}">
+          <div>
+            <div class="scene-label">${sc.badge}</div>
+            <div class="order-meta">${srv.category}</div>
+          </div>
+          <span class="pill ok">${srv.badge || "متاح"}</span>
+        </div>
+        <div class="service-title">${srv.title}</div>
+        <div class="service-footer">
+          <span class="order-meta">⏱️ ${srv.deliveryTime || "فوري"}</span>
+          <div>
+            ${srv.salePrice < srv.regularPrice ? `<span class="strike-price">$${Number(srv.regularPrice).toFixed(2)}</span>` : ""}
+            <span class="service-price">$${Number(srv.salePrice).toFixed(2)}</span>
+          </div>
         </div>
       </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 
   updateCheckoutBox();
 }
@@ -150,10 +175,18 @@ function selectServiceCard(serviceId) {
 function updateCheckoutBox() {
   const srv = currentServices.find(s => s.id === selectedServiceId);
   if (!srv) return;
+  const sc = getScene(srv.sceneType);
+
+  document.getElementById("operationBanner").className = `op-banner ${sc.cssClass}`;
+  document.getElementById("operationBanner").innerHTML = `
+    <div>
+      <div class="scene-label">${sc.label}</div>
+      <h2 style="margin:4px 0 0;">${srv.title}</h2>
+    </div>
+    <span class="pill ok">${srv.category}</span>
+  `;
+
   document.getElementById("serviceIdInput").value = srv.id;
-  document.getElementById("selectedServiceThumb").outerHTML = getServiceThumbHtml(srv.iconType, srv.accent).replace('class="service-thumb"', 'id="selectedServiceThumb" class="service-thumb"');
-  document.getElementById("selectedServiceTitle").textContent = srv.title;
-  document.getElementById("selectedServiceCategory").textContent = `${srv.category} • ${srv.badge || "متاح"}`;
   document.getElementById("targetLabel").textContent = srv.inputLabel;
   document.getElementById("deliveryTimeText").textContent = srv.deliveryTime || "فوري";
   document.getElementById("selectedPrice").textContent = `$${Number(srv.salePrice).toFixed(2)}`;
@@ -167,6 +200,56 @@ function updateCheckoutBox() {
   }
 }
 
+function renderIdentitySection() {
+  const card = document.getElementById("walletIdentityCard");
+  const statusEl = document.getElementById("kycCurrentStatusText");
+  const rejectNote = document.getElementById("identityRejectionNote");
+
+  if (!currentUser) {
+    card.style.display = "none";
+    statusEl.textContent = "يرجى تسجيل الدخول لرفع البطاقة وطلب التوثيق.";
+    return;
+  }
+
+  card.style.display = "block";
+  document.getElementById("identityName").textContent = currentUser.fullName;
+  document.getElementById("identityMeta").textContent = `${currentUser.contact} • رقم الحساب: ${currentUser.id}`;
+
+  const pill = document.getElementById("identityStatusPill");
+  const headerKyc = document.getElementById("userKycBadge");
+
+  if (currentUser.kycStatus === "verified") {
+    pill.className = "pill ok";
+    pill.textContent = "موثّق بالبطاقة ✓";
+    headerKyc.className = "badge kyc-ok";
+    headerKyc.textContent = "موثّق ✓";
+    statusEl.textContent = `حسابك موثّق بالكامل (رقم البطاقة: ${currentUser.idCardNumber || "معتمد"})`;
+    rejectNote.style.display = "none";
+  } else if (currentUser.kycStatus === "pending_owner") {
+    pill.className = "pill wait";
+    pill.textContent = "بانتظار موافقة المالك";
+    headerKyc.className = "badge kyc-wait";
+    headerKyc.textContent = "قيد موافقة المالك";
+    statusEl.textContent = "تم رفع البطاقة بنجاح، وحسابك الآن بانتظار موافقة المالك.";
+    rejectNote.style.display = "none";
+  } else if (currentUser.kycStatus === "rejected") {
+    pill.className = "pill no";
+    pill.textContent = "مرفوض — أعد رفع البطاقة";
+    headerKyc.className = "badge kyc-wait";
+    headerKyc.textContent = "مرفوض";
+    statusEl.textContent = "تم رفض طلب التوثيق السابق، يمكنك إعادة إرسال صورة أوضح.";
+    rejectNote.textContent = `سبب الرفض: ${currentUser.kycRejectionReason || "يرجى مراجعة البيانات"}`;
+    rejectNote.style.display = "block";
+  } else {
+    pill.className = "pill wait";
+    pill.textContent = "غير موثّق";
+    headerKyc.className = "badge kyc-wait";
+    headerKyc.textContent = "غير موثّق";
+    statusEl.textContent = "لم يتم توثيق الحساب بالبطاقة بعد.";
+    rejectNote.style.display = "none";
+  }
+}
+
 function renderPlans(plans) {
   const activePlanId = currentUser?.planId || "free";
   document.getElementById("plansGrid").innerHTML = plans.map(plan => {
@@ -175,7 +258,7 @@ function renderPlans(plans) {
       <div class="plan-card ${isCurrent ? "active-plan" : ""}">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong>${plan.name}</strong>
-          <span class="service-badge">${plan.badge}</span>
+          <span class="pill ok">${plan.badge}</span>
         </div>
         <div class="plan-price">${plan.price === 0 ? "مجاناً" : `$${Number(plan.price).toFixed(2)} / شهر`}</div>
         <ul class="plan-features">
@@ -184,7 +267,7 @@ function renderPlans(plans) {
         ${isCurrent
           ? `<button type="button" class="btn ghost full" disabled>✓ باقتك الحالية</button>`
           : plan.price > 0
-            ? `<button type="button" class="btn primary full" onclick="subscribePlan('${plan.id}')">تفعيل الباقة الآن</button>`
+            ? `<button type="button" class="btn primary full" onclick="subscribePlan('${plan.id}')">تفعيل الباقة</button>`
             : ``}
       </div>
     `;
@@ -192,29 +275,26 @@ function renderPlans(plans) {
 }
 
 async function subscribePlan(planId) {
-  const msgEl = document.getElementById("planMessage");
-  if (!currentUser) {
-    openAuthModal("login");
-    return;
-  }
+  if (!currentUser) return openAuthModal("login");
   const res = await fetch("/api/plans/subscribe", {
     method: "POST",
     headers: apiHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ planId })
   });
   const data = await res.json();
-  msgEl.textContent = data.message || data.error || "";
+  document.getElementById("planMessage").textContent = data.message || data.error || "";
   if (res.ok) await loadState();
 }
 
 function showReceiptModal(order) {
   lastOrderId = order.id;
+  const sc = getScene(order.sceneType);
   document.getElementById("receiptDetails").innerHTML = `
+    <div><strong>نوع العملية:</strong> ${sc.label}</div>
     <div><strong>رقم العملية:</strong> ${order.id}</div>
     <div><strong>الخدمة:</strong> ${order.serviceTitle}</div>
-    <div><strong>الحساب المستهدف:</strong> ${order.targetAccount}</div>
-    <div><strong>المبلغ المدفوع:</strong> $${Number(order.pricePaid).toFixed(2)}</div>
-    <div><strong>الحالة:</strong> مكتمل وفوري ✅</div>
+    <div><strong>الحساب:</strong> ${order.targetAccount}</div>
+    <div><strong>المبلغ:</strong> $${Number(order.pricePaid).toFixed(2)}</div>
   `;
   document.getElementById("receiptModal").style.display = "grid";
 }
@@ -232,50 +312,49 @@ function copyOrderId() {
 function renderOrders(orders) {
   const container = document.getElementById("ordersList");
   if (!currentUser) {
-    container.innerHTML = `<div class="order-meta">سجّل الدخول لعرض سجل طلباتك الخاص.</div>`;
+    container.innerHTML = `<div class="order-meta">سجّل الدخول لعرض عملياتك.</div>`;
     return;
   }
   if (!orders.length) {
-    container.innerHTML = `<div class="order-meta">لا توجد طلبات منفذة حتى الآن.</div>`;
+    container.innerHTML = `<div class="order-meta">لا توجد عمليات منفذة بعد.</div>`;
     return;
   }
-  container.innerHTML = orders.map(o => `
-    <div class="order-item">
-      <div class="order-left">
-        ${getServiceThumbHtml(o.iconType || "card")}
+  container.innerHTML = orders.map(o => {
+    const sc = getScene(o.sceneType);
+    return `
+      <div class="order-item">
         <div>
-          <div><strong>${o.serviceTitle}</strong></div>
+          <div><strong>${o.serviceTitle}</strong> <span class="order-meta">(${sc.badge})</span></div>
           <div class="order-meta">${o.targetAccount} • ${o.id}</div>
         </div>
+        <div style="text-align:left;">
+          <div><strong>$${Number(o.pricePaid).toFixed(2)}</strong></div>
+          <span class="pill ok">مكتمل</span>
+        </div>
       </div>
-      <div style="text-align:left;">
-        <div><strong>$${Number(o.pricePaid).toFixed(2)}</strong></div>
-        <span class="pill ok">مكتمل</span>
-      </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 }
 
 function renderUserDeposits(deposits) {
   const userList = document.getElementById("userDepositsList");
   if (!currentUser) {
-    userList.innerHTML = `<div class="order-meta">سجّل الدخول لمتابعة إيداعاتك.</div>`;
+    userList.innerHTML = `<div class="order-meta">سجّل الدخول لعرض الإيداعات.</div>`;
     return;
   }
-  const statusPill = (st) => {
-    if (st === "Approved") return `<span class="pill ok">مقبول</span>`;
-    if (st === "Rejected") return `<span class="pill no">مرفوض</span>`;
-    return `<span class="pill wait">بانتظار التأكيد</span>`;
-  };
+  const pill = (st) => st === "Approved"
+    ? `<span class="pill ok">مقبول</span>`
+    : st === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">قيد المراجعة</span>`;
+
   userList.innerHTML = deposits.length ? deposits.map(d => `
     <div class="order-item">
       <div>
         <div><strong>$${Number(d.amount).toFixed(2)}</strong> عبر ${d.method}</div>
         <div class="order-meta">مرجع: ${d.reference} • ${d.id}</div>
       </div>
-      <div>${statusPill(d.status)}</div>
+      <div>${pill(d.status)}</div>
     </div>
-  `).join("") : `<div class="order-meta">لا توجد عمليات إيداع بعد.</div>`;
+  `).join("") : `<div class="order-meta">لا توجد إيداعات بعد.</div>`;
 }
 
 async function loadAdminOverview() {
@@ -287,19 +366,46 @@ async function loadAdminOverview() {
   document.getElementById("adminLockBox").style.display = "none";
   document.getElementById("adminContentBox").style.display = "grid";
 
+  const isOwner = data.role === "owner";
+  document.getElementById("activeRoleLabel").textContent = isOwner ? "المالك (Owner)" : "مشرف (Moderator)";
+  document.getElementById("rolePermissionsDesc").textContent = isOwner
+    ? "صلاحية كاملة: اعتماد/رفض البطاقات والإيداعات، إضافة الخدمات، وتعديل الأرباح."
+    : "صلاحية إشرافية: مراجعة طلبات الإيداع وعرض الحالات.";
+  document.getElementById("ownerOnlySection").style.display = isOwner ? "grid" : "none";
+
   const totalProfit = (data.orders || []).reduce((acc, item) => acc + Number(item.profit || 0), 0);
-  const pendingCount = (data.deposits || []).filter(d => d.status === "Pending").length;
+  const pendingKyc = (data.kycRequests || []).filter(k => k.status === "Pending").length;
 
   document.getElementById("totalProfitStat").textContent = `$${totalProfit.toFixed(2)}`;
   document.getElementById("totalUsersStat").textContent = String(data.usersCount || 0);
-  document.getElementById("pendingDepositsStat").textContent = String(pendingCount);
+  document.getElementById("pendingKycStat").textContent = String(pendingKyc);
   document.getElementById("marginInput").value = data.profitMarginPercent ?? 22;
 
-  const statusPill = (st) => {
-    if (st === "Approved") return `<span class="pill ok">مقبول</span>`;
-    if (st === "Rejected") return `<span class="pill no">مرفوض</span>`;
-    return `<span class="pill wait">معلّق</span>`;
-  };
+  document.getElementById("adminKycList").innerHTML = (data.kycRequests || []).length
+    ? data.kycRequests.map(k => {
+      const kPill = k.status === "Approved"
+        ? `<span class="pill ok">معتمد ✓</span>`
+        : k.status === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">بانتظار المالك</span>`;
+      return `
+        <div class="order-item">
+          <div>
+            <div><strong>${k.idFullName}</strong> — بطاقة: <strong>${k.idCardNumber}</strong></div>
+            <div class="order-meta">الحساب: ${k.userName} (${k.userContact}) ${k.cardImageUrl ? `• <a href="${k.cardImageUrl}" target="_blank" style="color:#818cf8;">عرض صورة البطاقة</a>` : ""}</div>
+          </div>
+          <div class="row">
+            ${(k.status === "Pending" && isOwner) ? `
+              <button type="button" class="btn success sm" onclick="handleKycAction('${k.id}', 'approve')">✅ موافقة المالك</button>
+              <button type="button" class="btn danger sm" onclick="handleKycAction('${k.id}', 'reject')">❌ رفض</button>
+            ` : kPill}
+          </div>
+        </div>
+      `;
+    }).join("")
+    : `<div class="order-meta">لا توجد طلبات توثيق بالبطاقة حالياً.</div>`;
+
+  const depPill = (st) => st === "Approved"
+    ? `<span class="pill ok">مقبول</span>`
+    : st === "Rejected" ? `<span class="pill no">مرفوض</span>` : `<span class="pill wait">معلّق</span>`;
 
   document.getElementById("adminDepositsList").innerHTML = (data.deposits || []).length
     ? data.deposits.map(d => `
@@ -312,11 +418,26 @@ async function loadAdminOverview() {
           ${d.status === "Pending" ? `
             <button type="button" class="btn success sm" onclick="handleDepositAction('${d.id}', 'approve')">✅ قبول</button>
             <button type="button" class="btn danger sm" onclick="handleDepositAction('${d.id}', 'reject')">❌ رفض</button>
-          ` : statusPill(d.status)}
+          ` : depPill(d.status)}
         </div>
       </div>
     `).join("")
-    : `<div class="order-meta">لا توجد إيداعات للمراجعة.</div>`;
+    : `<div class="order-meta">لا توجد إيداعات.</div>`;
+}
+
+async function handleKycAction(kycId, action) {
+  let reason = "";
+  if (action === "reject") {
+    reason = prompt("اكتب سبب رفض البطاقة (اختياري):") || "صورة البطاقة غير واضحة";
+  }
+  const res = await fetch("/api/admin/kyc/action", {
+    method: "POST",
+    headers: apiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ kycId, action, reason })
+  });
+  const data = await res.json();
+  if (!res.ok) return alert(data.error || "تعذر التحديث.");
+  await loadState();
 }
 
 async function handleDepositAction(depositId, action) {
@@ -333,6 +454,7 @@ async function loadState() {
   const data = await res.json();
 
   currentUser = data.user || null;
+  currentUserKyc = data.userKyc || null;
   currentServices = data.services || [];
   currentPlans = data.plans || [];
 
@@ -340,15 +462,13 @@ async function loadState() {
     document.getElementById("guestHeaderActions").style.display = "none";
     document.getElementById("userHeaderActions").style.display = "flex";
     document.getElementById("walletBalance").textContent = Number(currentUser.walletBalance).toFixed(2);
-    const planObj = currentPlans.find(p => p.id === currentUser.planId);
-    document.getElementById("userPlanBadge").textContent = `${currentUser.verified ? "✓ " : ""}${planObj ? planObj.id.toUpperCase() : "FREE"}`;
-    document.getElementById("verifyBanner").style.display = currentUser.verified ? "none" : "flex";
+    document.getElementById("userPlanBadge").textContent = String(currentUser.planId || "free").toUpperCase();
   } else {
     document.getElementById("guestHeaderActions").style.display = "flex";
     document.getElementById("userHeaderActions").style.display = "none";
-    document.getElementById("verifyBanner").style.display = "none";
   }
 
+  renderIdentitySection();
   renderCategories(currentServices);
   renderServicesGrid();
   renderPlans(currentPlans);
@@ -358,6 +478,40 @@ async function loadState() {
 }
 
 document.getElementById("searchInput").addEventListener("input", renderServicesGrid);
+
+document.getElementById("kycCardFile").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    cardImageBase64 = String(reader.result || "");
+    document.getElementById("kycPreviewImg").src = cardImageBase64;
+    document.getElementById("kycPreviewBox").style.display = "block";
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById("kycForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return openAuthModal("login");
+  const msgEl = document.getElementById("kycMessage");
+  const res = await fetch("/api/kyc/submit", {
+    method: "POST",
+    headers: apiHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      idFullName: document.getElementById("kycFullName").value,
+      idCardNumber: document.getElementById("kycCardNumber").value,
+      cardImage: cardImageBase64
+    })
+  });
+  const data = await res.json();
+  msgEl.textContent = data.message || data.error || "";
+  if (res.ok) {
+    cardImageBase64 = "";
+    document.getElementById("kycPreviewBox").style.display = "none";
+    await loadState();
+  }
+});
 
 document.getElementById("receiptFile").addEventListener("change", (e) => {
   const file = e.target.files?.[0];
@@ -384,17 +538,12 @@ document.getElementById("registerForm").addEventListener("submit", async (e) => 
     })
   });
   const data = await res.json();
-  if (!res.ok) {
-    errEl.textContent = data.error || "تعذر إنشاء الحساب.";
-    return;
-  }
+  if (!res.ok) return (errEl.textContent = data.error || "تعذر إنشاء الحساب.");
   authToken = data.token;
   localStorage.setItem("digiserve_token", authToken);
-  if (data.demoOtp) {
-    document.getElementById("demoOtpHint").textContent = `(رمزك التجريبي: ${data.demoOtp})`;
-  }
   closeAuthModal();
   await loadState();
+  switchTab("kyc");
 });
 
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
@@ -409,43 +558,18 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
     })
   });
   const data = await res.json();
-  if (!res.ok) {
-    errEl.textContent = data.error || "فشل تسجيل الدخول.";
-    return;
-  }
+  if (!res.ok) return (errEl.textContent = data.error || "فشل الدخول.");
   authToken = data.token;
   localStorage.setItem("digiserve_token", authToken);
-  if (data.demoOtp) {
-    document.getElementById("demoOtpHint").textContent = `(رمزك التجريبي: ${data.demoOtp})`;
-  }
   closeAuthModal();
-  await loadState();
-});
-
-document.getElementById("otpQuickForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/auth/verify-otp", {
-    method: "POST",
-    headers: apiHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ otp: document.getElementById("otpInput").value })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    alert(data.error || "رمز التحقق غير صحيح.");
-    return;
-  }
-  document.getElementById("otpInput").value = "";
   await loadState();
 });
 
 document.getElementById("orderForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!currentUser) {
-    openAuthModal("login");
-    return;
-  }
+  if (!currentUser) return openAuthModal("login");
   const statusEl = document.getElementById("statusMessage");
-  statusEl.textContent = "جاري تنفيذ الطلب...";
+  statusEl.textContent = "جاري التنفيذ...";
   const res = await fetch("/api/orders", {
     method: "POST",
     headers: apiHeaders({ "Content-Type": "application/json" }),
@@ -455,10 +579,7 @@ document.getElementById("orderForm").addEventListener("submit", async (e) => {
     })
   });
   const data = await res.json();
-  if (!res.ok) {
-    statusEl.textContent = data.error || "حدث خطأ.";
-    return;
-  }
+  if (!res.ok) return (statusEl.textContent = data.error || "حدث خطأ.");
   statusEl.textContent = "";
   document.getElementById("targetAccount").value = "";
   showReceiptModal(data.order);
@@ -467,11 +588,7 @@ document.getElementById("orderForm").addEventListener("submit", async (e) => {
 
 document.getElementById("depositForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!currentUser) {
-    openAuthModal("login");
-    return;
-  }
-  const msgEl = document.getElementById("walletMessage");
+  if (!currentUser) return openAuthModal("login");
   const res = await fetch("/api/deposit", {
     method: "POST",
     headers: apiHeaders({ "Content-Type": "application/json" }),
@@ -483,17 +600,15 @@ document.getElementById("depositForm").addEventListener("submit", async (e) => {
     })
   });
   const data = await res.json();
-  if (!res.ok) {
-    msgEl.textContent = data.error || "تعذر الشحن.";
-    return;
+  document.getElementById("walletMessage").textContent = data.message || data.error || "";
+  if (res.ok) {
+    document.getElementById("depositAmount").value = "";
+    document.getElementById("depositRef").value = "";
+    document.getElementById("receiptFile").value = "";
+    document.getElementById("receiptPreviewBox").style.display = "none";
+    receiptImageBase64 = "";
+    await loadState();
   }
-  document.getElementById("depositAmount").value = "";
-  document.getElementById("depositRef").value = "";
-  document.getElementById("receiptFile").value = "";
-  document.getElementById("receiptPreviewBox").style.display = "none";
-  receiptImageBase64 = "";
-  msgEl.textContent = data.message;
-  await loadState();
 });
 
 document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
@@ -521,12 +636,13 @@ document.getElementById("addServiceForm").addEventListener("submit", async (e) =
       category: document.getElementById("newSrvCategory").value,
       providerCost: document.getElementById("newSrvCost").value,
       inputLabel: document.getElementById("newSrvInputLabel").value,
-      iconType: document.getElementById("newSrvIconType").value
+      sceneType: document.getElementById("newSrvSceneType").value
     })
   });
+  const data = await res.json();
+  document.getElementById("adminMessage").textContent = data.message || data.error || "";
   if (res.ok) {
     e.target.reset();
-    document.getElementById("adminMessage").textContent = "تمت إضافة الخدمة بنجاح.";
     await loadState();
   }
 });
@@ -540,10 +656,9 @@ document.getElementById("settingsForm").addEventListener("submit", async (e) => 
       profitMarginPercent: Number(document.getElementById("marginInput").value)
     })
   });
-  if (res.ok) {
-    document.getElementById("adminMessage").textContent = "تم حفظ نسبة الربح.";
-    await loadState();
-  }
+  const data = await res.json();
+  document.getElementById("adminMessage").textContent = data.message || data.error || "";
+  if (res.ok) await loadState();
 });
 
 loadState();
