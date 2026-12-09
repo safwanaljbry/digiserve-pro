@@ -832,3 +832,105 @@ document.addEventListener("DOMContentLoaded", () => {
   syncJeebSessionGate();
   setTimeout(syncJeebSessionGate, 150);
 });
+
+function extractNameFromFileName(file) {
+  if (!file || !file.name) return "";
+  const base = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  if (/^(img|dsc|pxl|screenshot|photo|image|id|front|back|selfie|\d+)/i.test(base)) {
+    return "";
+  }
+  return base;
+}
+
+function autoFillKycNameFromFiles() {
+  const nameInput = document.getElementById("kycFullName");
+  const frontInput = document.getElementById("kycFrontFile");
+  const backInput = document.getElementById("kycBackFile");
+  const selfieInput = document.getElementById("kycSelfieFile");
+  if (!nameInput) return;
+
+  const candidate =
+    extractNameFromFileName(frontInput?.files?.[0]) ||
+    extractNameFromFileName(backInput?.files?.[0]) ||
+    (typeof currentUser !== "undefined" && currentUser?.fullName ? currentUser.fullName : "");
+
+  if (candidate && !nameInput.value.trim()) {
+    nameInput.value = candidate;
+  }
+}
+
+async function submitThreeStepKyc(e) {
+  e.preventDefault();
+  const cardNum = document.getElementById("kycCardNumber")?.value.trim() || "";
+  const frontFile = document.getElementById("kycFrontFile")?.files?.[0];
+  const backFile = document.getElementById("kycBackFile")?.files?.[0];
+  const selfieFile = document.getElementById("kycSelfieFile")?.files?.[0];
+  const msgEl = document.getElementById("kycMessage");
+
+  if (!frontFile || !backFile || !selfieFile) {
+    if (msgEl) {
+      msgEl.textContent = "يرجى إرفاق الصورة الأمامية والخلفية للبطاقة وصورة السيلفي معاً.";
+      msgEl.className = "status error";
+    }
+    return;
+  }
+
+  autoFillKycNameFromFiles();
+  const extractedName =
+    document.getElementById("kycFullName")?.value.trim() ||
+    (typeof currentUser !== "undefined" && currentUser?.fullName) ||
+    "اسم مستخرج تلقائياً";
+
+  const toBase64 = file =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+  const [frontBase64, backBase64, selfieBase64] = await Promise.all([
+    toBase64(frontFile),
+    toBase64(backFile),
+    toBase64(selfieFile)
+  ]);
+
+  const res = await fetch("/api/kyc/submit", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(typeof authToken !== "undefined" && authToken ? { Authorization: `Bearer ${authToken}` } : {})
+    },
+    body: JSON.stringify({
+      idFullName: extractedName,
+      idCardNumber: cardNum || "AUTO-ID",
+      cardImage: frontBase64,
+      idFrontImage: frontBase64,
+      idBackImage: backBase64,
+      selfieImage: selfieBase64,
+      autoExtractedName: true
+    })
+  });
+
+  const data = await res.json();
+  if (msgEl) {
+    msgEl.textContent = data.message || data.error || "تم إرسال طلب التوثيق.";
+    msgEl.className = res.ok ? "status success" : "status error";
+  }
+  if (res.ok && typeof loadState === "function") {
+    await loadState();
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const kycForm = document.getElementById("kycForm");
+  if (kycForm) {
+    kycForm.addEventListener("submit", submitThreeStepKyc, true);
+  }
+  ["kycFrontFile", "kycBackFile", "kycSelfieFile"].forEach(id => {
+    const input = document.getElementById(id);
+    if (input) {
+      input.addEventListener("change", autoFillKycNameFromFiles);
+    }
+  });
+});
