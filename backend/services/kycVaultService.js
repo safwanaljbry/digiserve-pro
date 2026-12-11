@@ -123,10 +123,21 @@ async function getObject(objectKey) {
     headers: apiHeaders()
   });
 
-  if (response.status === 404) return null;
-
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
+    let errorInfo = {};
+
+    try {
+      errorInfo = JSON.parse(detail);
+    } catch {}
+
+    const missingObject =
+      response.status === 404 ||
+      errorInfo.code === "NoSuchKey" ||
+      String(errorInfo.statusCode || "") === "404";
+
+    if (missingObject) return null;
+
     throw new Error(`Supabase download failed (${response.status}): ${detail.slice(0, 250)}`);
   }
 
