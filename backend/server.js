@@ -639,10 +639,8 @@ const server = http.createServer(async (req, res) => {
 
       const body = await parseBody(req);
       const userId = String(body.userId || "");
-      const kycId = String(body.kycId || "");
-
-      if (!/^USR-\d+$/.test(userId) || !/^KYC-[A-Za-z0-9_-]+$/.test(kycId)) {
-        return sendJson(res, 400, { error: "Invalid test identifiers." });
+      if (!/^USR-\d+$/.test(userId)) {
+        return sendJson(res, 400, { error: "Invalid test user identifier." });
       }
 
       const store = readStore();
@@ -653,17 +651,18 @@ const server = http.createServer(async (req, res) => {
       }
 
       await kycVault.loadRecords(store);
-      const record = (store.kycRequests || []).find(item =>
-        item.id === kycId && item.userId === userId
+      const testRecords = (store.kycRequests || []).filter(item =>
+        item.userId === userId
       );
 
-      if (!record) {
-        return sendJson(res, 404, { error: "Matching test KYC record not found." });
+      for (const record of testRecords) {
+        await kycVault.deleteRecordImages(record);
       }
 
-      await kycVault.deleteRecordImages(record);
+      const remaining = (store.kycRequests || []).filter(item =>
+        item.userId !== userId
+      );
 
-      const remaining = store.kycRequests.filter(item => item.id !== kycId);
       await kycVault.saveRecords(remaining);
       store.kycRequests = remaining;
 
