@@ -450,11 +450,14 @@ const server = http.createServer(async (req, res) => {
         submittedAt: new Date().toISOString()
       };
 
-      // Upload encrypted images and encrypted KYC index before acknowledging submission.
+      // Upload images, then persist a new index without mutating the live store first.
       await kycVault.uploadRecordImages(kycRecord, privateDir);
-      store.kycRequests.unshift(kycRecord);
-      await kycVault.saveRecords(store.kycRequests);
 
+      const nextKycRequests = [kycRecord, ...(store.kycRequests || [])];
+      // If the storage response is ambiguous, preserve images: the index may have committed.
+      await kycVault.saveRecords(nextKycRequests);
+
+      store.kycRequests = nextKycRequests;
       user.kycStatus = "pending_owner";
       user.kycRejectionReason = "";
       writeStore(store);

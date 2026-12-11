@@ -191,12 +191,23 @@ async function uploadLocalImage(record, kind, privateDir, fileName) {
 }
 
 async function uploadRecordImages(record, privateDir) {
-  for (const [kind, field] of [
-    ["front", "frontImageFile"],
-    ["back", "backImageFile"],
-    ["selfie", "selfieImageFile"]
-  ]) {
-    await uploadLocalImage(record, kind, privateDir, record[field]);
+  try {
+    for (const [kind, field] of [
+      ["front", "frontImageFile"],
+      ["back", "backImageFile"],
+      ["selfie", "selfieImageFile"]
+    ]) {
+      await uploadLocalImage(record, kind, privateDir, record[field]);
+    }
+  } catch (uploadError) {
+    try {
+      await deleteRecordImages(record);
+    } catch (cleanupError) {
+      throw new Error(
+        `KYC image upload failed; automatic cleanup also failed: ${cleanupError.message}. Original error: ${uploadError.message}`
+      );
+    }
+    throw uploadError;
   }
 }
 
@@ -307,10 +318,36 @@ async function selfTestCloud() {
   }
 }
 
+
+async function deleteRecordImages(record) {
+  if (!record || !/^KYC-[A-Za-z0-9_-]+$/.test(String(record.id || ""))) {
+    throw new Error("Invalid KYC record identifier.");
+  }
+
+  const allowedKinds = ["front", "back", "selfie"];
+  const images = record.cloudImages || {};
+
+  for (const kind of allowedKinds) {
+    const image = images[kind];
+    if (!image || !image.key) continue;
+
+    const expectedKey = `kyc/${record.id}/${kind}.enc`;
+    if (image.key !== expectedKey) {
+      throw new Error("KYC image key validation failed.");
+    }
+
+    await removeObject(image.key);
+    delete images[kind];
+  }
+
+  record.cloudImages = images;
+  return true;
+}
 module.exports = {
   loadRecords,
   saveRecords,
   uploadRecordImages,
+  deleteRecordImages,
   getImage,
   localMetadata,
   selfTest,
