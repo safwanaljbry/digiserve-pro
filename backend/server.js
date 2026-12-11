@@ -646,7 +646,7 @@ const server = http.createServer(async (req, res) => {
       const store = readStore();
       const testUser = (store.users || []).find(user => user.id === userId);
 
-      if (!testUser || !/^kyc-test-\d+@example\.com$/i.test(testUser.email || "")) {
+      if (!testUser || !/^kyc-test-\d+@example\.com$/i.test(String(testUser.email || testUser.contact || "").trim())) {
         return sendJson(res, 403, { error: "Only designated test accounts can be removed." });
       }
 
