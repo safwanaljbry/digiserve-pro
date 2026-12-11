@@ -631,6 +631,58 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (req.method === "POST" && pathname === "/api/admin/kyc/test-cleanup") {
+    try {
+      if (getStaffRole(req) !== "owner") {
+        return sendJson(res, 403, { error: "Owner access required." });
+      }
+
+      const body = await parseBody(req);
+      const userId = String(body.userId || "");
+      const kycId = String(body.kycId || "");
+
+      if (!/^USR-\d+$/.test(userId) || !/^KYC-[A-Za-z0-9_-]+$/.test(kycId)) {
+        return sendJson(res, 400, { error: "Invalid test identifiers." });
+      }
+
+      const store = readStore();
+      const testUser = (store.users || []).find(user => user.id === userId);
+
+      if (!testUser || !/^kyc-test-\d+@example\.com$/i.test(testUser.email || "")) {
+        return sendJson(res, 403, { error: "Only designated test accounts can be removed." });
+      }
+
+      await kycVault.loadRecords(store);
+      const record = (store.kycRequests || []).find(item =>
+        item.id === kycId && item.userId === userId
+      );
+
+      if (!record) {
+        return sendJson(res, 404, { error: "Matching test KYC record not found." });
+      }
+
+      await kycVault.deleteRecordImages(record);
+
+      const remaining = store.kycRequests.filter(item => item.id !== kycId);
+      await kycVault.saveRecords(remaining);
+      store.kycRequests = remaining;
+
+      store.users = store.users.filter(user => user.id !== userId);
+
+      for (const [token, session] of Object.entries(store.sessions || {})) {
+        const sessionUserId = typeof session === "string"
+          ? session
+          : session?.userId || session?.id;
+        if (sessionUserId === userId) delete store.sessions[token];
+      }
+
+      writeStore(store);
+      return sendJson(res, 200, { success: true, cleaned: true });
+    } catch (error) {
+      console.error("KYC test cleanup failed:", error.message);
+      return sendJson(res, 503, { error: "Test cleanup could not be completed." });
+    }
+  }
   if (req.method === "GET" && pathname === "/api/admin/overview") {
     const store = readStore();
     const role = getStaffRole(req);
