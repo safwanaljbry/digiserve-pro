@@ -3,6 +3,8 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { calculateSalePrice, dispatchToProvider } = require("./services/providerService");
+const { extractKycText } = require("./services/kycOcrService");
+const kycVault = require("./services/kycVaultService");
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -16,7 +18,10 @@ const PAGE_ROUTES = {
   "/": "home",
   "/home": "home",
   "/kyc": "kyc",
+  "/account": "kyc",
   "/wallet": "wallet",
+  "/orders": "orders",
+  "/plans": "plans",
   "/owner": "owner",
   "/developer": "developer",
   "/admin": "admin"
@@ -40,7 +45,11 @@ function readStore() {
 }
 
 function writeStore(data) {
-  fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), "utf8");
+  const safeData = {
+    ...data,
+    kycRequests: (data.kycRequests || []).map(kycVault.localMetadata)
+  };
+  fs.writeFileSync(STORE_PATH, JSON.stringify(safeData, null, 2), "utf8");
 }
 
 function saveBase64Image(base64Str, prefix = "img") {
@@ -77,7 +86,7 @@ function parseBody(req) {
     let body = "";
     req.on("data", chunk => {
       body += chunk.toString("utf8");
-      if (body.length > 8 * 1024 * 1024) reject(new Error("حجم البيانات كبير جداً"));
+      if (body.length > 24 * 1024 * 1024) reject(new Error("حجم البيانات كبير جداً"));
     });
     req.on("end", () => {
       try {
@@ -97,11 +106,19 @@ function getAuthenticatedUser(req, store) {
   return store.users.find(u => u.id === userId) || null;
 }
 
-function getStaffRole(req, store) {
+function safeSecretEqual(candidate, configured) {
+  const left = Buffer.from(String(candidate || ""));
+  const right = Buffer.from(String(configured || ""));
+  return left.length > 0 && left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function getStaffRole(req) {
   const pin = String(req.headers["x-admin-pin"] || "");
   if (!pin) return null;
-  if (pin === String(store.ownerPin || "1234")) return "owner";
-  if (store.moderatorPin && pin === String(store.moderatorPin)) return "moderator";
+  const ownerPin = process.env.OWNER_PIN || "";
+  const moderatorPin = process.env.MODERATOR_PIN || "";
+  if (safeSecretEqual(pin, ownerPin)) return "owner";
+  if (safeSecretEqual(pin, moderatorPin)) return "moderator";
   return null;
 }
 
@@ -111,6 +128,8 @@ function sanitizeUser(user) {
     id: user.id,
     fullName: user.fullName,
     contact: user.contact,
+    email: user.email || "",
+    phone: user.phone || "",
     role: user.role || "user",
     blocked: Boolean(user.blocked),
     verified: Boolean(user.verified),
@@ -157,24 +176,77 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(filePath).pipe(res);
   }
 
-  // تسجيل حساب جديد (صلاحية مستخدم افتراضية user)
-  if (req.method === "POST" && pathname === "/api/auth/register") {
+  // معاينة صور التوثيق: للموظفين المصرح لهم فقط
+  if (req.method === "GET" && pathname === "/api/admin/kyc-image") {
     try {
-      const { fullName, contact, password } = await parseBody(req);
-      const cleanContact = String(contact || "").trim().toLowerCase();
-      if (!fullName || !cleanContact || !password || String(password).length < 6) {
-        return sendJson(res, 400, { error: "أدخل الاسم الكامل، البريد/الهاتف، وكلمة مرور من 6 أحرف على الأقل." });
-      }
-      const store = readStore();
-      if (store.users.some(u => u.contact === cleanContact)) {
-        return sendJson(res, 400, { error: "هذا البريد أو رقم الهاتف مسجل مسبقاً." });
+      if (getStaffRole(req) !== "owner") {
+        return sendJson(res, 403, { error: "عرض صور الهوية متاح للمالك فقط." });
       }
 
-      const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+      const store = readStore();
+      await kycVault.loadRecords(store);
+
+      const kycId = url.searchParams.get("kycId") || "";
+      const kind = url.searchParams.get("kind") || "";
+      if (!["front", "back", "selfie"].includes(kind)) {
+        return sendJson(res, 400, { error: "نوع الصورة غير صحيح." });
+      }
+
+      const record = store.kycRequests.find(item => item.id === kycId);
+      if (!record) return sendJson(res, 404, { error: "طلب التوثيق غير موجود." });
+
+      const image = await kycVault.getImage(record, kind);
+      if (!image) return sendJson(res, 404, { error: "الصورة غير موجودة في التخزين الآمن." });
+
+      res.writeHead(200, {
+        "Content-Type": image.contentType,
+        "Content-Length": image.buffer.length,
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff"
+      });
+      return res.end(image.buffer);
+    } catch (error) {
+      console.error("KYC image retrieval failed:", error.message);
+      return sendJson(res, 503, { error: "تعذر استرجاع الصورة من التخزين الآمن." });
+    }
+  }
+  if (req.method === "POST" && pathname === "/api/auth/register") {
+    try {
+      const body = await parseBody(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const phone = String(body.phone || "").trim();
+      const password = body.password;
+      const contact = email || String(body.contact || "").trim().toLowerCase();
+
+      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      const validPhone = /^\+?[0-9][0-9\s()-]{6,19}$/.test(phone);
+
+      if (!validEmail || !validPhone || !password || String(password).length < 8) {
+        return sendJson(res, 400, {
+          error: "يرجى إدخال بريد إلكتروني صحيح ورقم هاتف صحيح وكلمة مرور من 8 أحرف على الأقل."
+        });
+      }
+
+      const store = readStore();
+      const duplicate = store.users.some(u =>
+        String(u.email || u.contact || "").trim().toLowerCase() === email ||
+        String(u.phone || "").replace(/[\s()-]/g, "") === phone.replace(/[\s()-]/g, "") ||
+        (!u.email && String(u.contact || "").trim().toLowerCase() === phone.toLowerCase())
+      );
+
+      if (duplicate) {
+        return sendJson(res, 400, {
+          error: "البريد الإلكتروني أو رقم الهاتف مسجل مسبقاً."
+        });
+      }
+
       const newUser = {
         id: `USR-${Date.now()}`,
-        fullName: String(fullName).trim(),
-        contact: cleanContact,
+        fullName: "مستخدم جديد",
+        contact: email,
+        email,
+        phone,
         role: "user",
         blocked: false,
         passwordHash: hashPassword(password),
@@ -182,7 +254,6 @@ const server = http.createServer(async (req, res) => {
         kycStatus: "unverified",
         kycRejectionReason: "",
         idCardNumber: "",
-        otpCode,
         walletBalance: 0.00,
         planId: "free",
         planExpiresAt: null,
@@ -197,21 +268,23 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, {
         message: "تم إنشاء الحساب بنجاح.",
         token,
-        user: sanitizeUser(newUser),
-        demoOtp: otpCode
+        user: sanitizeUser(newUser)
       });
-    } catch {
+    } catch (err) {
+      console.error("Registration error:", err);
       return sendJson(res, 400, { error: "تعذر إنشاء الحساب." });
     }
   }
-
-  // تسجيل الدخول
   if (req.method === "POST" && pathname === "/api/auth/login") {
     try {
       const { contact, password } = await parseBody(req);
       const cleanContact = String(contact || "").trim().toLowerCase();
       const store = readStore();
-      const user = store.users.find(u => u.contact === cleanContact);
+      const user = store.users.find(u =>
+        String(u.contact || "").trim().toLowerCase() === cleanContact ||
+        String(u.email || "").trim().toLowerCase() === cleanContact ||
+        String(u.phone || "").trim().toLowerCase() === cleanContact
+      );
       if (!user || !verifyPassword(password, user.passwordHash)) {
         return sendJson(res, 401, { error: "بيانات الدخول غير صحيحة." });
       }
@@ -247,6 +320,14 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && pathname === "/api/state") {
     const store = readStore();
     const user = getAuthenticatedUser(req, store);
+    if (user) {
+      try {
+        await kycVault.loadRecords(store);
+      } catch (error) {
+        console.error("KYC state load failed:", error.message);
+        return sendJson(res, 503, { error: "تعذر تحميل حالة التوثيق حالياً." });
+      }
+    }
     if (user && user.blocked) {
       return sendJson(res, 403, { error: "هذا الحساب موقوف من الإدارة." });
     }
@@ -260,7 +341,16 @@ const server = http.createServer(async (req, res) => {
 
     const userOrders = user ? store.orders.filter(o => o.userId === user.id) : [];
     const userDeposits = user ? store.deposits.filter(d => d.userId === user.id) : [];
-    const userKyc = user ? store.kycRequests.find(k => k.userId === user.id) || null : null;
+    const userKycRecord = user
+      ? store.kycRequests.find(k => k.userId === user.id) || null
+      : null;
+
+    const userKyc = userKycRecord ? {
+      id: userKycRecord.id,
+      status: userKycRecord.status,
+      rejectionReason: userKycRecord.rejectionReason || "",
+      submittedAt: userKycRecord.submittedAt || ""
+    } : null;
 
     return sendJson(res, 200, {
       user: sanitizeUser(user),
@@ -272,55 +362,122 @@ const server = http.createServer(async (req, res) => {
       deposits: userDeposits
     });
   }
-
-  // تقديم طلب توثيق الحساب بالبطاقة
   if (req.method === "POST" && pathname === "/api/kyc/submit") {
     try {
       const store = readStore();
       const user = getAuthenticatedUser(req, store);
+
       if (!user) return sendJson(res, 401, { error: "يرجى تسجيل الدخول أولاً." });
       if (user.blocked) return sendJson(res, 403, { error: "الحساب موقوف." });
 
-      const { idCardNumber, idFullName, cardImage } = await parseBody(req);
-      if (!idCardNumber || !String(idCardNumber).trim() || !idFullName || !String(idFullName).trim()) {
-        return sendJson(res, 400, { error: "يرجى إدخال رقم البطاقة والاسم الكامل." });
+      await kycVault.loadRecords(store);
+
+      const body = await parseBody(req);
+      const images = {
+        front: body.idFrontImage,
+        back: body.idBackImage,
+        selfie: body.selfieImage
+      };
+
+      const privateDir = path.join(__dirname, "private-kyc");
+      fs.mkdirSync(privateDir, { recursive: true });
+
+      function savePrivateImage(value, kind) {
+        if (typeof value !== "string") return null;
+        const match = value.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+        if (!match) return null;
+
+        const buffer = Buffer.from(match[2], "base64");
+        if (!buffer.length || buffer.length > 5 * 1024 * 1024) return null;
+
+        const ext = match[1].toLowerCase() === "png" ? "png" :
+          match[1].toLowerCase() === "webp" ? "webp" : "jpg";
+
+        const fileName = `${crypto.randomBytes(24).toString("hex")}-${kind}.${ext}`;
+        fs.writeFileSync(path.join(privateDir, fileName), buffer, { flag: "wx" });
+        return fileName;
       }
 
-      const cardImageUrl = saveBase64Image(cardImage, "idcard");
-      if (!cardImageUrl) {
-        return sendJson(res, 400, { error: "يرجى إرفاق صورة واضحة للبطاقة." });
+      const frontFile = savePrivateImage(images.front, "front");
+      const backFile = savePrivateImage(images.back, "back");
+      const selfieFile = savePrivateImage(images.selfie, "selfie");
+
+      if (!frontFile || !backFile || !selfieFile) {
+        for (const name of [frontFile, backFile, selfieFile]) {
+          if (name) {
+            try { fs.unlinkSync(path.join(privateDir, name)); } catch {}
+          }
+        }
+        return sendJson(res, 400, {
+          error: "يرجى رفع الصور الثلاث بصيغة JPG أو PNG أو WEBP، وألا يتجاوز حجم كل صورة 5 ميجابايت."
+        });
+      }
+
+      let ocrResult = {
+        engine: "tesseract.js",
+        status: "pending",
+        front: { text: "", confidence: 0 },
+        back: { text: "", confidence: 0 }
+      };
+
+      try {
+        ocrResult = await extractKycText(
+          path.join(privateDir, frontFile),
+          path.join(privateDir, backFile)
+        );
+      } catch (ocrError) {
+        console.error("KYC OCR processing failed:", ocrError.message);
+        ocrResult.status = "failed";
       }
 
       const kycRecord = {
-        id: `KYC-${Date.now()}`,
+        id: `KYC-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
         userId: user.id,
-        userName: user.fullName,
-        userContact: user.contact,
-        idCardNumber: String(idCardNumber).trim(),
-        idFullName: String(idFullName).trim(),
-        cardImageUrl,
+        userName: user.fullName || "",
+        userContact: user.contact || "",
+        email: user.email || "",
+        phone: user.phone || "",
+        idCardNumber: ocrResult.extractedFields?.idNumber || "",
+        idFullName: ocrResult.extractedFields?.fullName || "",
+        ocr: ocrResult,
+        extractedFields: ocrResult.extractedFields || {},
+        frontImageFile: frontFile,
+        backImageFile: backFile,
+        selfieImageFile: selfieFile,
         status: "Pending",
+        verificationMethod: "manual_review",
         rejectionReason: "",
         submittedAt: new Date().toISOString()
       };
 
+      // Upload encrypted images and encrypted KYC index before acknowledging submission.
+      await kycVault.uploadRecordImages(kycRecord, privateDir);
       store.kycRequests.unshift(kycRecord);
+      await kycVault.saveRecords(store.kycRequests);
+
       user.kycStatus = "pending_owner";
       user.kycRejectionReason = "";
-      user.idCardNumber = String(idCardNumber).trim();
       writeStore(store);
 
+      // Keep the original local files until the encrypted cloud upload and index save succeeded.
+      for (const name of [frontFile, backFile, selfieFile]) {
+        try { fs.unlinkSync(path.join(privateDir, name)); } catch {}
+      }
+
       return sendJson(res, 201, {
-        message: "تم رفع البطاقة بنجاح، وحسابك الآن بانتظار موافقة المدير.",
+        message: "تم استلام الصور الثلاث. طلبك بانتظار مراجعة الإدارة.",
         user: sanitizeUser(user),
-        kyc: kycRecord
+        kyc: {
+          id: kycRecord.id,
+          status: kycRecord.status,
+          submittedAt: kycRecord.submittedAt
+        }
       });
-    } catch {
-      return sendJson(res, 400, { error: "تعذر إرسال طلب التوثيق." });
+    } catch (err) {
+      console.error("KYC submission error:", err.message);
+      return sendJson(res, 503, { error: "تعذر حفظ طلب التوثيق في التخزين الآمن. لم يتم اعتماد الطلب." });
     }
   }
-
-  // الاشتراك في باقة
   if (req.method === "POST" && pathname === "/api/plans/subscribe") {
     try {
       const store = readStore();
@@ -450,10 +607,40 @@ const server = http.createServer(async (req, res) => {
   }
 
   // لوحة الإدارة والصلاحيات الكاملة
+  if (req.method === "GET" && pathname === "/api/admin/kyc/storage-check") {
+    if (getStaffRole(req) !== "owner") {
+      return sendJson(res, 403, { error: "هذا الفحص متاح للمالك فقط." });
+    }
+
+    try {
+      const result = await kycVault.selfTestCloud();
+      return sendJson(res, 200, {
+        success: true,
+        message: "تم التحقق من اتصال التخزين والتشفير.",
+        result
+      });
+    } catch (error) {
+      console.error("KYC cloud health check failed:", error.message);
+      return sendJson(res, 503, {
+        success: false,
+        error: "فشل التحقق من التخزين السحابي أو التشفير."
+      });
+    }
+  }
+
   if (req.method === "GET" && pathname === "/api/admin/overview") {
     const store = readStore();
-    const role = getStaffRole(req, store);
+    const role = getStaffRole(req);
     if (!role) return sendJson(res, 401, { error: "رمز الدخول الإداري غير صحيح." });
+
+    if (role === "owner") {
+      try {
+        await kycVault.loadRecords(store);
+      } catch (error) {
+        console.error("KYC admin load failed:", error.message);
+        return sendJson(res, 503, { error: "تعذر تحميل طلبات التوثيق الآمنة." });
+      }
+    }
 
     const pricedServices = store.services.map(srv => ({
       ...srv,
@@ -466,17 +653,15 @@ const server = http.createServer(async (req, res) => {
       usersCount: store.users.length,
       users: store.users.map(sanitizeUser),
       services: pricedServices,
-      kycRequests: store.kycRequests,
+      kycRequests: role === "owner" ? store.kycRequests : [],
       deposits: store.deposits,
       orders: store.orders
     });
   }
-
-  // إدارة المستخدمين: تعديل الرصيد، حظر/فك حظر، أو تغيير الباقة (المدير/المالك فقط)
   if (req.method === "POST" && pathname === "/api/admin/users/update") {
     try {
       const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
+      if (getStaffRole(req) !== "owner") {
         return sendJson(res, 403, { error: "إدارة المستخدمين والأرصدة متاحة للمدير فقط." });
       }
       const { userId, walletBalance, blocked, planId } = await parseBody(req);
@@ -505,15 +690,23 @@ const server = http.createServer(async (req, res) => {
   // موافقة أو رفض توثيق البطاقة (المدير/المالك فقط)
   if (req.method === "POST" && pathname === "/api/admin/kyc/action") {
     try {
-      const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
-        return sendJson(res, 403, { error: "اعتماد أو رفض البطاقات متاح للمدير فقط." });
+      if (getStaffRole(req) !== "owner") {
+        return sendJson(res, 403, { error: "اعتماد أو رفض البطاقات متاح للمالك فقط." });
       }
+
+      const store = readStore();
+      await kycVault.loadRecords(store);
+
       const { kycId, action, reason } = await parseBody(req);
+      if (!["approve", "reject"].includes(action)) {
+        return sendJson(res, 400, { error: "الإجراء غير صحيح." });
+      }
+
       const record = store.kycRequests.find(k => k.id === kycId);
       if (!record) return sendJson(res, 404, { error: "طلب التوثيق غير موجود." });
 
       const targetUser = store.users.find(u => u.id === record.userId);
+
       if (action === "approve") {
         record.status = "Approved";
         record.rejectionReason = "";
@@ -533,18 +726,18 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
+      await kycVault.saveRecords(store.kycRequests);
       writeStore(store);
       return sendJson(res, 200, { message: "تم تحديث حالة التوثيق." });
-    } catch {
-      return sendJson(res, 400, { error: "تعذر تحديث التوثيق." });
+    } catch (error) {
+      console.error("KYC action failed:", error.message);
+      return sendJson(res, 503, { error: "تعذر تحديث التوثيق في التخزين الآمن." });
     }
   }
-
-  // قبول أو رفض الإيداعات (المدير والمشرف)
   if (req.method === "POST" && pathname === "/api/admin/deposits/action") {
     try {
       const store = readStore();
-      const role = getStaffRole(req, store);
+      const role = getStaffRole(req);
       if (!role) return sendJson(res, 401, { error: "غير مصرح لك." });
 
       const { depositId, action } = await parseBody(req);
@@ -572,7 +765,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/admin/services") {
     try {
       const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
+      if (getStaffRole(req) !== "owner") {
         return sendJson(res, 403, { error: "إضافة الخدمات متاحة للمدير فقط." });
       }
       const { title, category, providerCost, inputLabel, deliveryTime, sceneType } = await parseBody(req);
@@ -602,7 +795,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/admin/services/manage") {
     try {
       const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
+      if (getStaffRole(req) !== "owner") {
         return sendJson(res, 403, { error: "تعديل أو حذف الخدمات متاح للمدير فقط." });
       }
       const { serviceId, action, title, providerCost } = await parseBody(req);
@@ -628,7 +821,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/settings") {
     try {
       const store = readStore();
-      if (getStaffRole(req, store) !== "owner") {
+      if (getStaffRole(req) !== "owner") {
         return sendJson(res, 403, { error: "تعديل نسبة الربح متاح للمدير فقط." });
       }
       const { profitMarginPercent } = await parseBody(req);
